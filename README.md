@@ -1,40 +1,42 @@
 # OpenTool TypeScript SDK
 
-OpenTool 的 TypeScript 客户端和服务端 SDK，提供 JSON 规范解析器。
+English | [中文](README-zh_CN.md)
 
-## 快速开始
+A TypeScript client and server SDK for OpenTool with JSON Spec Parser.
 
-### 安装
+## Quick Start
+
+### Installation
 
 ```bash
 npm install opentool-ts
 ```
 
-### 运行示例
+### Run Examples
 
-1. 启动 OpenTool 服务端：`npm run dev:server`
-2. 启动 OpenTool 客户端：`npm run dev:client`
+1. Start OpenTool server: `npm run dev:server`
+2. Start OpenTool client: `npm run dev:client`
 
-## 开发
+## Development
 
-### 环境配置
+### Environment Setup
 
 ```bash
 npm install
 npm run build
 ```
 
-### 脚本命令
+### Script Commands
 
-- `npm run build` - 构建 TypeScript 项目
-- `npm run dev:server` - 运行示例服务端
-- `npm run dev:client` - 运行示例客户端
-- `npm run test` - 运行测试
-- `npm run clean` - 清理构建产物
+- `npm run build` - Build TypeScript project
+- `npm run dev:server` - Run example server
+- `npm run dev:client` - Run example client
+- `npm run test` - Run tests
+- `npm run clean` - Clean build artifacts
 
-## 使用方法
+## Usage
 
-### 服务端示例
+### Server Example
 
 ```typescript
 import 'reflect-metadata';
@@ -49,7 +51,7 @@ const server: Server = new OpenToolServer(tool, "0.0.1", {
 await server.start();
 ```
 
-### 客户端示例
+### Client Example
 
 ```typescript
 import 'reflect-metadata';
@@ -67,83 +69,83 @@ const client: Client = new OpenToolClient({
 });
 
 try {
-  // 检查版本
+  // Check version
   const version: VersionDto = await client.version();
   console.log(version.toJson());
 
-  // 调用函数
+  // Call function
   const functionCall = new FunctionCall("callId-0", "count", {});
   const result: ToolReturn = await client.call(functionCall);
   console.log(result.toJson());
 
-  // 加载 OpenTool 规范
+  // Load OpenTool specification
   const openTool: OpenTool | null = await client.load();
   console.log(openTool?.toJson());
 } catch (error) {
-  console.error('客户端错误:', error);
+  console.error('Client error:', error);
 }
 ```
 
-## 配置说明
+## Configuration
 
-- 默认端口：`9627`
-- 客户端和服务端都支持自定义端口
-- 工具需要实现 `call` 方法，可选实现 `load` 方法
-- 建议使用 OpenTool 规范的 JSON 格式描述工具
+- Default port: `9627`
+- Both client and server support custom ports
+- Tools must implement `call` method, optionally implement `load` method
+- Recommended to use OpenTool specification JSON format to describe tools
 
-## API 参考
+## API Reference
 
-### 核心模型
+### Core Models
 
-- `OpenTool`：主要的 OpenTool 规范模型
-- `FunctionModel`：函数定义模型
-- `Parameter`：函数参数模型
-- `Return`：返回值模型
-- `Schema`：具有类型验证的 JSON 模式模型
-- `Info`：工具信息模型
+- `OpenTool`: Main OpenTool specification model
+- `FunctionModel`: Function definition model
+- `Parameter`: Function parameter model
+- `Return`: Return value model
+- `Schema`: JSON schema model with type validation
+- `Info`: Tool information model
 
-### 客户端和服务端
+### Client and Server
 
-- `OpenToolClient`：OpenTool 服务器的 HTTP 客户端
-- `OpenToolServer`：HTTP 服务器实现
-- `Controller`：服务器请求控制器
-- `Tool`：抽象工具接口
+- `OpenToolClient`: HTTP client for OpenTool server
+- `OpenToolServer`: HTTP server implementation
+- `Controller`: Server request controller
+- `Tool`: Abstract tool interface
 
-### LLM 集成
+### LLM Integration
 
-- `FunctionCall`：函数调用请求模型
-- `ToolReturn`：工具执行结果模型
+- `FunctionCall`: Function call request model
+- `ToolReturn`: Tool execution result model
 
-### 工具类
+### Utilities
 
-- `OpenToolJsonLoader`：从 JSON 加载 OpenTool 规范
-- `uniqueId()`：为请求生成唯一 ID
+- `OpenToolJsonLoader`: Load OpenTool specification from JSON
+- `uniqueId()`: Generate unique ID for requests
 
-### 异常类
+### Exception Classes
 
-- `FunctionNotSupportedException`：不支持的函数
-- `ToolBreakException`：工具执行错误
-- `JsonParserException`：JSON 解析错误
-- `ResponseNullException`：空响应错误
-- `ErrorNullException`：空错误响应
-- `OpenToolServerUnauthorizedException`：认证失败
-- `OpenToolServerNoAccessException`：访问被拒绝
+- `FunctionNotSupportedException`: Unsupported function
+- `ToolBreakException`: Tool execution error
+- `JsonParserException`: JSON parsing error
+- `ResponseNullException`: Null response error
+- `ErrorNullException`: Null error response
+- `OpenToolServerUnauthorizedException`: Authentication failed
+- `OpenToolServerNoAccessException`: Access denied
 
-### 数据传输对象
+### Data Transfer Objects
 
-- `VersionDto`：版本信息
-- `JsonRPCHttpRequestBody`：JSON-RPC 请求格式
-- `JsonRPCHttpResponseBody`：JSON-RPC 响应格式
+- `VersionDto`: Version information
+- `JsonRPCHttpRequestBody`: JSON-RPC request format
+- `JsonRPCHttpResponseBody`: JSON-RPC response format
 
-## 系统要求
+## System Requirements
 
 - Node.js >= 16.0.0
 - TypeScript 5.0+
 
-## 依赖包
+## Dependencies
 
-- `axios`：HTTP 客户端
-- `express`：Web 服务器框架
-- `uuid`, `nanoid`：ID 生成
-- `class-transformer`, `class-validator`：对象验证
-- `reflect-metadata`：元数据反射支持
+- `axios`: HTTP client
+- `express`: Web server framework
+- `uuid`, `nanoid`: ID generation
+- `class-transformer`, `class-validator`: Object validation
+- `reflect-metadata`: Metadata reflection support
