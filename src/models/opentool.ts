@@ -1,0 +1,55 @@
+import { Expose, Type } from 'class-transformer';
+import { FunctionModel } from './function-model';
+import { Info } from './info';
+import { Schema } from './schema';
+
+export class OpenTool {
+  @Expose()
+  opentool: string;
+
+  @Expose()
+  @Type(() => Info)
+  info: Info;
+
+  @Expose()
+  @Type(() => FunctionModel)
+  functions: FunctionModel[];
+
+  @Expose()
+  @Type(() => Schema)
+  schemas?: { [key: string]: Schema };
+
+  constructor(opentool: string, info: Info, functions: FunctionModel[], schemas?: { [key: string]: Schema }) {
+    this.opentool = opentool;
+    this.info = info;
+    this.functions = functions;
+    this.schemas = schemas;
+  }
+
+  static fromJson(json: any): OpenTool {
+    return new OpenTool(
+      json.opentool,
+      Info.fromJson(json.info),
+      json.functions ? json.functions.map((func: any) => FunctionModel.fromJson(func)) : [],
+      json.schemas ? Object.fromEntries(
+        Object.entries(json.schemas).map(([key, value]) => [key, Schema.fromJson(value)])
+      ) : undefined
+    );
+  }
+
+  toJson(): any {
+    const result: any = {
+      opentool: this.opentool,
+      info: this.info.toJson(),
+      functions: this.functions.map(func => func.toJson())
+    };
+
+    if (this.schemas !== undefined) {
+      result.schemas = Object.fromEntries(
+        Object.entries(this.schemas).map(([key, value]) => [key, value.toJson()])
+      );
+    }
+
+    return result;
+  }
+}
