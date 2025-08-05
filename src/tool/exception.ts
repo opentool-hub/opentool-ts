@@ -21,6 +21,29 @@ export class FunctionNotSupportedException extends Error {
   }
 }
 
+export class InvalidArgumentsException extends Error {
+  readonly code: number = 400;
+  readonly message: string;
+
+  constructor(args?: { [key: string]: any }) {
+    const message = `Invalid Arguments: ${JSON.stringify(args)}`;
+    super(message);
+    this.message = message;
+    this.name = 'InvalidArgumentsException';
+  }
+
+  toJson(): any {
+    return {
+      code: this.code,
+      message: this.message
+    };
+  }
+
+  toString(): string {
+    return JSON.stringify(this.toJson());
+  }
+}
+
 export class ToolBreakException extends Error {
   readonly code: number = 500;
   readonly message: string;

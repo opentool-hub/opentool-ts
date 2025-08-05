@@ -1,12 +1,11 @@
-import axios, { AxiosInstance, AxiosError } from 'axios';
+import axios, { AxiosInstance } from 'axios';
 import { VersionDto, JsonRPCHttpRequestBody, JsonRPCHttpResponseBody, DEFAULT_PORT, DEFAULT_PREFIX } from '../dto';
 import { FunctionCall, ToolReturn } from '../llm/model';
 import { OpenTool } from '../models/opentool';
 import { 
   OpenToolServerUnauthorizedException, 
   OpenToolServerNoAccessException,
-  ResponseNullException,
-  ErrorNullException
+  OpenToolServerCallException
 } from './exception';
 
 export abstract class Client {
@@ -69,27 +68,24 @@ export class OpenToolClient extends Client {
     try {
       const response = await this.axiosInstance.post('/call', requestBody.toJson());
 
-      if (response.status !== 200) {
-        if (response.data == null) {
-          return new ResponseNullException(response.status).toJson();
-        }
-        if (response.data.error == null) {
-          return new ErrorNullException(response.status).toJson();
-        }
-        const responseBody = JsonRPCHttpResponseBody.fromJson(response.data);
-        return responseBody.error!.toJson();
+      const responseBody = JsonRPCHttpResponseBody.fromJson(response.data);
+      
+      if (responseBody.error != null) {
+        throw new OpenToolServerCallException(responseBody.error.message);
       }
 
-      const responseBody = JsonRPCHttpResponseBody.fromJson(response.data);
       return responseBody.result;
 
     } catch (error) {
+      if (error instanceof OpenToolServerCallException) {
+        throw error;
+      }
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 401) {
-          return new OpenToolServerUnauthorizedException().toJson();
+          throw new OpenToolServerUnauthorizedException();
         }
       }
-      return new OpenToolServerNoAccessException().toJson();
+      throw new OpenToolServerNoAccessException();
     }
   }
 

@@ -67,3 +67,19 @@ export class OpenToolServerNoAccessException extends Error {
     };
   }
 }
+
+export class OpenToolServerCallException extends Error {
+  readonly message: string;
+
+  constructor(message: string) {
+    super(message);
+    this.message = message;
+    this.name = 'OpenToolServerCallException';
+  }
+
+  toJson(): any {
+    return {
+      message: this.message
+    };
+  }
+}

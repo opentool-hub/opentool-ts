@@ -28,7 +28,8 @@ export {
   ResponseNullException,
   ErrorNullException,
   OpenToolServerUnauthorizedException,
-  OpenToolServerNoAccessException
+  OpenToolServerNoAccessException,
+  OpenToolServerCallException
 } from './client/exception';
 
 // Server
@@ -41,6 +42,7 @@ export { checkAuthorization } from './server/middleware';
 export { Tool } from './tool/tool';
 export { 
   FunctionNotSupportedException,
+  InvalidArgumentsException,
   ToolBreakException,
   JsonParserException
 } from './tool/exception';
@@ -48,3 +50,7 @@ export {
 // Utils
 export { OpenToolJsonLoader } from './utils/json-loader';
 export { uniqueId, testUniqueId } from './utils/unique-id-generator';
+
+// Daemon
+export { DaemonClient, DAEMON_DEFAULT_PORT, DAEMON_DEFAULT_PREFIX } from './daemon/client';
+export { RegisterInfo, RegisterResult } from './daemon/dto';

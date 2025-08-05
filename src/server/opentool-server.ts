@@ -5,6 +5,8 @@ import { Controller } from './controller';
 import { opentoolRoutes } from './route';
 import { checkAuthorization } from './middleware';
 import { DEFAULT_PORT, DEFAULT_PREFIX } from '../dto';
+import { DaemonClient } from '../daemon/client';
+import { RegisterInfo, RegisterResult } from '../daemon/dto';
 
 export abstract class Server {
   protected tool: Tool;
@@ -58,9 +60,33 @@ export class OpenToolServer extends Server {
   }
 
   async start(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.server = this.app.listen(this.port, this.ip, () => {
+    return new Promise(async (resolve, reject) => {
+      this.server = this.app.listen(this.port, this.ip, async () => {
         console.log(`Start Server: http://${this.ip}:${this.port}${this.prefix}`);
+        
+        // Register with daemon
+        const daemonClient = new DaemonClient();
+        const registerInfo = new RegisterInfo(
+          require.main?.filename || process.argv[1] || '',
+          this.ip,
+          this.port,
+          this.prefix,
+          process.pid,
+          this.apiKeys.length > 0 ? this.apiKeys : undefined
+        );
+        
+        try {
+          const result: RegisterResult = await daemonClient.register(registerInfo);
+          if (result.error) {
+            console.log(`WARNING: Register to daemon failed. (${result.error})`);
+            console.log("Tool Running in SOLO mode.");
+          } else {
+            console.log(`Register to daemon successfully, id: ${result.id}, pid: ${process.pid}`);
+          }
+        } catch (error) {
+          console.log("WARNING: Could not connect to daemon. Tool Running in SOLO mode.");
+        }
+        
         resolve();
       });
 
