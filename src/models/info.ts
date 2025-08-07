@@ -35,24 +35,12 @@ export class Info {
   }
 
   toJson(): any {
-    const result: any = {
+    return {
       title: this.title,
-      version: this.version
+      version: this.version,
+      ...(this.description && { description: this.description }),
+      ...(this.host && { host: this.host }),
+      ...(this.port && { port: this.port })
     };
-    
-    if (this.description !== undefined) {
-      result.description = this.description;
-    }
-
-    if (this.host !== undefined) {
-      result.host = this.host;
-    }
-
-    if (this.port !== undefined) {
-      result.port = this.port;
-    }
-
-    
-    return result;
   }
 }

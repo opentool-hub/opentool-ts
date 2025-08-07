@@ -1,10 +1,11 @@
 export class ResponseNullException extends Error {
-  readonly code: number;
-  readonly message: string = 'Response is null';
+  readonly code!: number;
+  readonly message!: string;
 
   constructor(code: number) {
     super('Response is null');
-    this.code = code;
+    Object.defineProperty(this, 'code', { value: code, writable: false });
+    Object.defineProperty(this, 'message', { value: 'Response is null', writable: false });
     this.name = 'ResponseNullException';
   }
 
@@ -17,12 +18,13 @@ export class ResponseNullException extends Error {
 }
 
 export class ErrorNullException extends Error {
-  readonly code: number;
-  readonly message: string = 'Error is null';
+  readonly code!: number;
+  readonly message!: string;
 
   constructor(code: number) {
     super('Error is null');
-    this.code = code;
+    Object.defineProperty(this, 'code', { value: code, writable: false });
+    Object.defineProperty(this, 'message', { value: 'Error is null', writable: false });
     this.name = 'ErrorNullException';
   }
 
@@ -35,11 +37,13 @@ export class ErrorNullException extends Error {
 }
 
 export class OpenToolServerUnauthorizedException extends Error {
-  readonly code: number = 401;
-  readonly message: string = "Please check API Key is VALID or NOT";
+  readonly code!: number;
+  readonly message!: string;
 
   constructor() {
     super("Please check API Key is VALID or NOT");
+    Object.defineProperty(this, 'code', { value: 401, writable: false });
+    Object.defineProperty(this, 'message', { value: "Please check API Key is VALID or NOT", writable: false });
     this.name = 'OpenToolServerUnauthorizedException';
   }
 
@@ -52,11 +56,13 @@ export class OpenToolServerUnauthorizedException extends Error {
 }
 
 export class OpenToolServerNoAccessException extends Error {
-  readonly code: number = 404;
-  readonly message: string = "Please check OpenTool Server is RUNNING or NOT";
+  readonly code!: number;
+  readonly message!: string;
 
   constructor() {
     super("Please check OpenTool Server is RUNNING or NOT");
+    Object.defineProperty(this, 'code', { value: 404, writable: false });
+    Object.defineProperty(this, 'message', { value: "Please check OpenTool Server is RUNNING or NOT", writable: false });
     this.name = 'OpenToolServerNoAccessException';
   }
 
@@ -69,11 +75,11 @@ export class OpenToolServerNoAccessException extends Error {
 }
 
 export class OpenToolServerCallException extends Error {
-  readonly message: string;
+  readonly message!: string;
 
   constructor(message: string) {
     super(message);
-    this.message = message;
+    Object.defineProperty(this, 'message', { value: message, writable: false });
     this.name = 'OpenToolServerCallException';
   }
 

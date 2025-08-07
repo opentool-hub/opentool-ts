@@ -43,6 +43,9 @@ export class JsonRPCHttpRequestBody {
   }
 
   static fromJson(json: any): JsonRPCHttpRequestBody {
+    if (!json || typeof json !== 'object' || !json.method || json.id === undefined) {
+      throw new Error('Invalid request body');
+    }
     return new JsonRPCHttpRequestBody(
       json.method,
       json.id,

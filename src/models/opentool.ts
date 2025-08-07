@@ -46,7 +46,10 @@ export class OpenTool {
 
     if (this.schemas !== undefined) {
       result.schemas = Object.fromEntries(
-        Object.entries(this.schemas).map(([key, value]) => [key, value.toJson()])
+        Object.entries(this.schemas).map(([key, value]) => [
+          key, 
+          typeof value.toJson === 'function' ? value.toJson() : value
+        ])
       );
     }
 
