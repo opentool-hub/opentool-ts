@@ -6,8 +6,8 @@ import { Return } from '../../src/models/return';
 import { Schema, SchemaType } from '../../src/models/schema';
 
 export class TestDataFactory {
-  static createMockInfo(): Info {
-    return new Info('Test Tool', '1.0.0', 'A test tool for testing', 'localhost', 9627);
+  static createMockInfo(title: string = 'Test Tool', version: string = '1.0.0', description?: string): Info {
+    return new Info(title, version, description || 'A test tool for testing');
   }
 
   static createMockParameter(): Parameter {
@@ -30,7 +30,45 @@ export class TestDataFactory {
     const schemas = {
       'test_schema': new Schema(SchemaType.STRING)
     };
-    return new OpenTool('1.0.0', info, functions, schemas);
+    return new OpenTool('1.0.0', info, undefined, functions, schemas);
+  }
+
+  // Clean OpenTool creation helpers without undefined parameters
+  static createSimpleOpenTool(version: string = '1.0.0', title: string = 'Test Tool', description?: string): OpenTool {
+    return new OpenTool(
+      version,
+      new Info(title, version, description)
+    );
+  }
+
+  static createOpenToolWithFunctions(
+    version: string = '1.0.0', 
+    title: string = 'Test Tool', 
+    functions: FunctionModel[] = [],
+    description?: string
+  ): OpenTool {
+    return new OpenTool(
+      version,
+      new Info(title, version, description),
+      undefined, // no server
+      functions
+    );
+  }
+
+  static createComplexOpenTool(
+    version: string, 
+    title: string, 
+    functions: FunctionModel[], 
+    schemas?: { [key: string]: any },
+    description?: string
+  ): OpenTool {
+    return new OpenTool(
+      version,
+      new Info(title, version, description || 'A complex tool'),
+      undefined, // no server
+      functions,
+      schemas
+    );
   }
 
   static createMockJsonRpcRequest() {

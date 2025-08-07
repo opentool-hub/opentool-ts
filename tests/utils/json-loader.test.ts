@@ -175,8 +175,6 @@ describe('OpenToolJsonLoader', () => {
       const openTool = await loader.load(jsonString);
 
       expect(openTool.opentool).toBe('2.0.0');
-      expect(openTool.info.host).toBe('localhost');
-      expect(openTool.info.port).toBe(8080);
       expect(openTool.functions[0].parameters[0].schema.type).toBe('object');
       expect(openTool.functions[0].return_).toBeDefined();
       expect(openTool.schemas!['ErrorResponse']).toBeDefined();

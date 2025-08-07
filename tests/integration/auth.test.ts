@@ -19,9 +19,9 @@ class AuthTestTool extends Tool {
   }
 
   async load(): Promise<OpenTool | null> {
-    const info = new Info('Auth Test Tool', '1.0.0', 'Tool for testing authentication', 'localhost', 8081);
+    const info = new Info('Auth Test Tool', '1.0.0', 'Tool for testing authentication');
     const secureFunction = new FunctionModel('secure_function', 'A function requiring authentication', []);
-    return new OpenTool('1.0.0', info, [secureFunction]);
+    return new OpenTool('1.0.0', info, undefined, [secureFunction]);
   }
 }
 

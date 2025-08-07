@@ -8,18 +8,14 @@ describe('Info', () => {
       expect(info.title).toBe('Test Tool');
       expect(info.version).toBe('1.0.0');
       expect(info.description).toBeUndefined();
-      expect(info.host).toBeUndefined();
-      expect(info.port).toBeUndefined();
     });
 
     it('should create Info with all fields', () => {
-      const info = new Info('Test Tool', '1.0.0', 'A test description', 'localhost', 9627);
+      const info = new Info('Test Tool', '1.0.0', 'A test description');
 
       expect(info.title).toBe('Test Tool');
       expect(info.version).toBe('1.0.0');
       expect(info.description).toBe('A test description');
-      expect(info.host).toBe('localhost');
-      expect(info.port).toBe(9627);
     });
   });
 
@@ -35,8 +31,6 @@ describe('Info', () => {
       expect(info.title).toBe('Test Tool');
       expect(info.version).toBe('1.0.0');
       expect(info.description).toBeUndefined();
-      expect(info.host).toBeUndefined();
-      expect(info.port).toBeUndefined();
     });
 
     it('should create Info from JSON with all fields', () => {
@@ -53,8 +47,6 @@ describe('Info', () => {
       expect(info.title).toBe('Test Tool');
       expect(info.version).toBe('1.0.0');
       expect(info.description).toBe('A test description');
-      expect(info.host).toBe('localhost');
-      expect(info.port).toBe(9627);
     });
 
     it('should handle null/undefined optional fields', () => {
@@ -71,8 +63,6 @@ describe('Info', () => {
       expect(info.title).toBe('Test Tool');
       expect(info.version).toBe('1.0.0');
       expect(info.description).toBeNull();
-      expect(info.host).toBeUndefined();
-      expect(info.port).toBeNull();
     });
   });
 
@@ -89,21 +79,19 @@ describe('Info', () => {
     });
 
     it('should serialize Info with all fields', () => {
-      const info = new Info('Test Tool', '1.0.0', 'A test description', 'localhost', 9627);
+      const info = new Info('Test Tool', '1.0.0', 'A test description');
 
       const json = info.toJson();
 
       expect(json).toEqual({
         title: 'Test Tool',
         version: '1.0.0',
-        description: 'A test description',
-        host: 'localhost',
-        port: 9627
+        description: 'A test description'
       });
     });
 
     it('should exclude undefined optional fields', () => {
-      const info = new Info('Test Tool', '1.0.0', undefined, undefined, undefined);
+      const info = new Info('Test Tool', '1.0.0');
 
       const json = info.toJson();
 
@@ -119,8 +107,6 @@ describe('Info', () => {
     it('should include null optional fields', () => {
       const info = new Info('Test Tool', '1.0.0');
       info.description = null as any;
-      info.host = null as any;
-      info.port = null as any;
 
       const json = info.toJson();
 
@@ -148,8 +134,6 @@ describe('Info', () => {
       expect(info2.title).toBe(originalJson.title);
       expect(info2.version).toBe(originalJson.version);
       expect(info2.description).toBe(originalJson.description);
-      expect(info2.host).toBe(originalJson.host);
-      expect(info2.port).toBe(originalJson.port);
     });
   });
 });

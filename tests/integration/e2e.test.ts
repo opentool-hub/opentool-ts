@@ -46,7 +46,7 @@ class CalculatorTool extends Tool {
   }
 
   async load(): Promise<OpenTool | null> {
-    const info = new Info('Calculator Tool', '1.0.0', 'A simple calculator tool', 'localhost', 8080);
+    const info = new Info('Calculator Tool', '1.0.0', 'A simple calculator tool');
     
     const numberSchema = new Schema('number', 'A numeric value');
     const stringSchema = new Schema('string', 'A string value');
@@ -106,7 +106,7 @@ class CalculatorTool extends Tool {
       'NumberArray': arraySchema
     };
 
-    return new OpenTool('1.0.0', info, functions, schemas);
+    return new OpenTool('1.0.0', info, undefined, functions, schemas);
   }
 }
 

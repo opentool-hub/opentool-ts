@@ -12,7 +12,7 @@ describe('OpenTool', () => {
       const functions = [
         new FunctionModel('test_func', 'Test function', [])
       ];
-      const openTool = new OpenTool('1.0.0', info, functions);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions);
 
       expect(openTool.opentool).toBe('1.0.0');
       expect(openTool.info).toBe(info);
@@ -28,7 +28,7 @@ describe('OpenTool', () => {
       const schemas = {
         'User': new Schema(SchemaType.OBJECT)
       };
-      const openTool = new OpenTool('1.0.0', info, functions, schemas);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions, schemas);
 
       expect(openTool.opentool).toBe('1.0.0');
       expect(openTool.info).toBe(info);
@@ -38,7 +38,7 @@ describe('OpenTool', () => {
 
     it('should create OpenTool with empty functions array', () => {
       const info = new Info('Test Tool', '1.0.0');
-      const openTool = new OpenTool('1.0.0', info, []);
+      const openTool = new OpenTool('1.0.0', info);
 
       expect(openTool.functions).toEqual([]);
     });
@@ -209,8 +209,6 @@ describe('OpenTool', () => {
       const openTool = OpenTool.fromJson(json);
 
       expect(openTool.opentool).toBe('2.0.0');
-      expect(openTool.info.host).toBe('localhost');
-      expect(openTool.info.port).toBe(9627);
       expect(openTool.functions).toHaveLength(2);
       expect(openTool.functions[0].name).toBe('create_user');
       expect(openTool.functions[1].name).toBe('get_user');
@@ -226,7 +224,7 @@ describe('OpenTool', () => {
       const functions = [
         new FunctionModel('test_func', 'Test function', [])
       ];
-      const openTool = new OpenTool('1.0.0', info, functions);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions);
 
       const json = openTool.toJson();
 
@@ -255,7 +253,7 @@ describe('OpenTool', () => {
       const schemas = {
         'User': new Schema(SchemaType.OBJECT, 'User schema')
       };
-      const openTool = new OpenTool('1.0.0', info, functions, schemas);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions, schemas);
 
       const json = openTool.toJson();
 
@@ -270,7 +268,7 @@ describe('OpenTool', () => {
     it('should exclude undefined schemas', () => {
       const info = new Info('Test Tool', '1.0.0');
       const functions = [new FunctionModel('test_func', 'Test function', [])];
-      const openTool = new OpenTool('1.0.0', info, functions);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions);
 
       const json = openTool.toJson();
 
@@ -279,7 +277,7 @@ describe('OpenTool', () => {
 
     it('should serialize empty functions array', () => {
       const info = new Info('Test Tool', '1.0.0');
-      const openTool = new OpenTool('1.0.0', info, []);
+      const openTool = new OpenTool('1.0.0', info);
 
       const json = openTool.toJson();
 
@@ -287,7 +285,7 @@ describe('OpenTool', () => {
     });
 
     it('should serialize complex OpenTool correctly', () => {
-      const info = new Info('Complex Tool', '2.0.0', 'A complex tool', 'localhost', 9627);
+      const info = new Info('Complex Tool', '2.0.0', 'A complex tool');
       
       const userParam = new Parameter(
         'user_data',
@@ -323,12 +321,11 @@ describe('OpenTool', () => {
         )
       };
       
-      const openTool = new OpenTool('2.0.0', info, functions, schemas);
+      const openTool = new OpenTool('2.0.0', info, undefined, functions, schemas);
 
       const json = openTool.toJson();
 
       expect(json.opentool).toBe('2.0.0');
-      expect(json.info.host).toBe('localhost');
       expect(json.functions[0].parameters[0].schema.properties.name.type).toBe('string');
       expect(json.functions[0].return.name).toBe('user_id');
       expect(json.schemas['User'].properties.id.type).toBe('integer');
@@ -423,8 +420,6 @@ describe('OpenTool', () => {
 
       expect(openTool2.opentool).toBe(originalJson.opentool);
       expect(openTool2.info.title).toBe(originalJson.info.title);
-      expect(openTool2.info.host).toBe(originalJson.info.host);
-      expect(openTool2.info.port).toBe(originalJson.info.port);
       expect(openTool2.functions).toHaveLength(1);
       expect(openTool2.functions[0].name).toBe('process_data');
       expect(openTool2.functions[0].parameters).toHaveLength(2);
@@ -457,7 +452,7 @@ describe('OpenTool', () => {
   describe('edge cases', () => {
     it('should handle empty version string', () => {
       const info = new Info('Test Tool', '1.0.0');
-      const openTool = new OpenTool('', info, []);
+      const openTool = new OpenTool('', info);
 
       expect(openTool.opentool).toBe('');
       
@@ -470,7 +465,7 @@ describe('OpenTool', () => {
       const functions = Array.from({ length: 50 }, (_, i) => 
         new FunctionModel(`function_${i}`, `Function ${i}`, [])
       );
-      const openTool = new OpenTool('1.0.0', info, functions);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions);
 
       const json = openTool.toJson();
       expect(json.functions).toHaveLength(50);
@@ -482,7 +477,7 @@ describe('OpenTool', () => {
       for (let i = 0; i < 20; i++) {
         schemas[`Schema${i}`] = new Schema(SchemaType.OBJECT);
       }
-      const openTool = new OpenTool('1.0.0', info, [], schemas);
+      const openTool = new OpenTool('1.0.0', info, undefined, [], schemas);
 
       const json = openTool.toJson();
       expect(Object.keys(json.schemas)).toHaveLength(20);
@@ -495,7 +490,7 @@ describe('OpenTool', () => {
         new FunctionModel('second', 'Second function', []),
         new FunctionModel('third', 'Third function', [])
       ];
-      const openTool = new OpenTool('1.0.0', info, functions);
+      const openTool = new OpenTool('1.0.0', info, undefined, functions);
 
       const json = openTool.toJson();
       expect(json.functions[0].name).toBe('first');

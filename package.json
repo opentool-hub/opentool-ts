@@ -1,6 +1,6 @@
 {
   "name": "opentool-ts",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OpenTool client and server SDK for TypeScript, providing a JSON Spec Parser.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

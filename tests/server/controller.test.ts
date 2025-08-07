@@ -354,6 +354,7 @@ describe('Controller', () => {
       const mockOpenTool = new OpenTool(
         '1.0.0',
         new Info('Test Tool', '1.0.0'),
+        undefined,
         [new FunctionModel('test_func', 'Test function', [])]
       );
 
@@ -419,7 +420,8 @@ describe('Controller', () => {
     it('should load complex OpenTool with schemas', async () => {
       const complexOpenTool = new OpenTool(
         '2.0.0',
-        new Info('Complex Tool', '2.0.0', 'A complex tool', 'localhost', 8080),
+        new Info('Complex Tool', '2.0.0', 'A complex tool'),
+        undefined,
         [new FunctionModel('complex_func', 'Complex function', [])],
         { 'User': { type: 'object' } as any }
       );
@@ -435,9 +437,7 @@ describe('Controller', () => {
         expect.objectContaining({
           opentool: '2.0.0',
           info: expect.objectContaining({
-            title: 'Complex Tool',
-            host: 'localhost',
-            port: 8080
+            title: 'Complex Tool'
           }),
           schemas: expect.objectContaining({
             'User': { type: 'object' }
@@ -449,8 +449,7 @@ describe('Controller', () => {
     it('should handle empty OpenTool', async () => {
       const emptyOpenTool = new OpenTool(
         '1.0.0',
-        new Info('Empty Tool', '1.0.0'),
-        []
+        new Info('Empty Tool', '1.0.0')
       );
 
       mockTool.setLoadResponse(emptyOpenTool);
@@ -470,8 +469,7 @@ describe('Controller', () => {
     it('should handle request with any parameters', async () => {
       const mockOpenTool = new OpenTool(
         '1.0.0',
-        new Info('Test Tool', '1.0.0'),
-        []
+        new Info('Test Tool', '1.0.0')
       );
 
       mockTool.setLoadResponse(mockOpenTool);

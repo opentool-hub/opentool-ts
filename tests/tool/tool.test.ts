@@ -1,7 +1,7 @@
 import { Tool } from '../../src/tool/tool';
 import { OpenTool } from '../../src/models/opentool';
-import { Info } from '../../src/models/info';
 import { FunctionModel } from '../../src/models/function-model';
+import { TestDataFactory } from '../helpers/test-utils';
 
 // Concrete implementation for testing
 class TestTool extends Tool {
@@ -51,7 +51,7 @@ class TestTool extends Tool {
 
 // Another implementation to test inheritance
 class SimpleTool extends Tool {
-  async call(name: string, args?: { [key: string]: any }): Promise<{ [key: string]: any }> {
+  async call(_name: string, _args?: { [key: string]: any }): Promise<{ [key: string]: any }> {
     return { simple: true };
   }
 }
@@ -182,9 +182,9 @@ describe('Tool', () => {
 
     it('should be overridable in concrete classes', async () => {
       const tool = new TestTool();
-      const mockOpenTool = new OpenTool(
+      const mockOpenTool = TestDataFactory.createOpenToolWithFunctions(
         '1.0.0',
-        new Info('Test Tool', '1.0.0'),
+        'Test Tool',
         [new FunctionModel('test_func', 'Test function', [])]
       );
 
@@ -199,9 +199,9 @@ describe('Tool', () => {
 
     it('should handle complex OpenTool objects', async () => {
       const tool = new TestTool();
-      const complexOpenTool = new OpenTool(
+      const complexOpenTool = TestDataFactory.createComplexOpenTool(
         '2.0.0',
-        new Info('Complex Tool', '2.0.0', 'A complex tool', 'localhost', 8080),
+        'Complex Tool',
         [
           new FunctionModel('func1', 'First function', []),
           new FunctionModel('func2', 'Second function', [])
@@ -217,8 +217,6 @@ describe('Tool', () => {
       const result = await tool.load();
 
       expect(result?.opentool).toBe('2.0.0');
-      expect(result?.info.host).toBe('localhost');
-      expect(result?.info.port).toBe(8080);
       expect(result?.functions).toHaveLength(2);
       expect(result?.schemas).toBeDefined();
       expect(Object.keys(result?.schemas || {})).toHaveLength(2);
@@ -234,11 +232,7 @@ describe('Tool', () => {
 
     it('should handle async load operations', async () => {
       const tool = new TestTool();
-      const mockOpenTool = new OpenTool(
-        '1.0.0',
-        new Info('Async Tool', '1.0.0'),
-        []
-      );
+      const mockOpenTool = TestDataFactory.createSimpleOpenTool('1.0.0', 'Async Tool');
 
       // Simulate async load
       tool.load = jest.fn().mockImplementation(async () => {
@@ -289,11 +283,7 @@ describe('Tool', () => {
         }
 
         async load(): Promise<OpenTool | null> {
-          return new OpenTool(
-            '1.0.0',
-            new Info('Custom Tool', '1.0.0'),
-            []
-          );
+          return TestDataFactory.createSimpleOpenTool('1.0.0', 'Custom Tool');
         }
       }
 

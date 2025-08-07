@@ -449,8 +449,6 @@ describe('OpenToolClient', () => {
 
       expect(result).not.toBeNull();
       expect(result?.opentool).toBe('2.0.0');
-      expect(result?.info.host).toBe('localhost');
-      expect(result?.info.port).toBe(8080);
       expect(result?.functions[0].parameters[0].schema.type).toBe('object');
       expect(result?.functions[0].return_).toBeDefined();
       expect(result?.schemas).toBeDefined();
