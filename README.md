@@ -142,6 +142,12 @@ try {
 - Node.js >= 16.0.0
 - TypeScript 5.0+
 
+## Testing
+
+- Test coverage: **96.17%** overall statement coverage
+- 495 tests passing across 20 test suites
+- Run tests with: `npm run test`
+
 ## Dependencies
 
 - `axios`: HTTP client
