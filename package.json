@@ -9,6 +9,8 @@
     "dev:server": "ts-node examples/server/main.ts",
     "dev:client": "ts-node examples/client/main.ts",
     "test": "jest",
+    "test:cov": "jest --coverage",
+    "test:quiet": "jest --silent --verbose=false",
     "clean": "rimraf dist"
   },
   "keywords": ["opentool", "sdk", "typescript", "json-rpc", "client", "server"],
