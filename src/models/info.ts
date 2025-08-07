@@ -10,17 +10,27 @@ export class Info {
   @Expose()
   version: string;
 
-  constructor(title: string, version: string, description?: string) {
+  @Expose()
+  host?: string;
+
+  @Expose()
+  port?: number;
+
+  constructor(title: string, version: string, description?: string, host?: string, port?: number) {
     this.title = title;
     this.version = version;
     this.description = description;
+    this.host = host;
+    this.port = port;
   }
 
   static fromJson(json: any): Info {
     return new Info(
       json.title,
       json.version,
-      json.description
+      json.description,
+      json.host,
+      json.port
     );
   }
 
@@ -33,6 +43,15 @@ export class Info {
     if (this.description !== undefined) {
       result.description = this.description;
     }
+
+    if (this.host !== undefined) {
+      result.host = this.host;
+    }
+
+    if (this.port !== undefined) {
+      result.port = this.port;
+    }
+
     
     return result;
   }
