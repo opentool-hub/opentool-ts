@@ -1,10 +1,5 @@
 import { uniqueId, testUniqueId } from '../../src/utils/unique-id-generator';
 
-// Mock nanoid since it's an ESM module
-jest.mock('nanoid', () => ({
-  nanoid: () => 'mockId1234'
-}));
-
 describe('uniqueId', () => {
   describe('UUID generation (default)', () => {
     it('should generate UUID by default', () => {
@@ -42,14 +37,16 @@ describe('uniqueId', () => {
     it('should generate short ID when shorter is true', () => {
       const id = uniqueId(true);
       
-      // With mock, we get the mocked value
-      expect(id).toBe('mockId1234');
+      // Short ID should be 10 characters long (UUID slice)
+      expect(id).toHaveLength(10);
+      expect(typeof id).toBe('string');
     });
 
-    it('should use nanoid for shorter IDs', () => {
+    it('should use UUID slice for shorter IDs', () => {
       const id = uniqueId(true);
-      // Should use mocked nanoid
-      expect(id).toBe('mockId1234');
+      // Should be 10 character string from UUID
+      expect(id).toHaveLength(10);
+      expect(typeof id).toBe('string');
     });
   });
 
@@ -67,9 +64,10 @@ describe('uniqueId', () => {
       const shortId = uniqueId(true);
       
       expect(uuidId).toHaveLength(36);
-      expect(shortId).toBe('mockId1234'); // Mocked value
+      expect(shortId).toHaveLength(10); // UUID slice length
       expect(uuidId).toContain('-');
-      expect(shortId).not.toContain('-');
+      // Short ID might contain '-' since it's a UUID slice, but should be shorter
+      expect(shortId.length).toBeLessThan(uuidId.length);
     });
   });
 
@@ -84,23 +82,30 @@ describe('uniqueId', () => {
         expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
       });
       
-      // All short IDs should be mocked value
+      // All short IDs should be 10 characters long
       shortIds.forEach(id => {
-        expect(id).toBe('mockId1234');
+        expect(id).toHaveLength(10);
+        expect(typeof id).toBe('string');
       });
     });
 
-    it('should generate unique UUIDs but same short IDs due to mocking', () => {
-      const rapidIds: string[] = [];
+    it('should generate unique UUIDs and unique short IDs', () => {
+      const rapidUuids: string[] = [];
+      const rapidShortIds: string[] = [];
       
-      // Generate only UUIDs since short IDs are mocked to same value
+      // Generate UUIDs and short IDs
       for (let i = 0; i < 10; i++) {
-        rapidIds.push(uniqueId());
+        rapidUuids.push(uniqueId(false));
+        rapidShortIds.push(uniqueId(true));
       }
       
-      const uniqueIds = new Set(rapidIds);
+      const uniqueUuids = new Set(rapidUuids);
+      const uniqueShortIds = new Set(rapidShortIds);
+      
       // UUIDs should all be unique
-      expect(uniqueIds.size).toBe(rapidIds.length);
+      expect(uniqueUuids.size).toBe(rapidUuids.length);
+      // Short IDs should also be unique (high probability with UUID slices)
+      expect(uniqueShortIds.size).toBe(rapidShortIds.length);
     });
   });
 
