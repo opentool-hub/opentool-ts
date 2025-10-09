@@ -11,6 +11,8 @@ export { Schema, SchemaType, SchemasSingleton } from './models/schema';
 // DTOs
 export { 
   VersionDto, 
+  StatusInfo,
+  StatusType,
   JsonRPCHttpRequestBody, 
   JsonRPCHttpResponseBody, 
   JsonRPCHttpResponseBodyError,
@@ -29,7 +31,8 @@ export {
   ErrorNullException,
   OpenToolServerUnauthorizedException,
   OpenToolServerNoAccessException,
-  OpenToolServerCallException
+  OpenToolServerCallException,
+  CallStoppedException
 } from './client/exception';
 
 // Server
@@ -40,6 +43,7 @@ export { checkAuthorization } from './server/middleware';
 
 // Tool
 export { Tool } from './tool/tool';
+export { EventType } from './tool/model';
 export { 
   FunctionNotSupportedException,
   InvalidArgumentsException,

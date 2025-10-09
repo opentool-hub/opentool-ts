@@ -81,7 +81,7 @@ describe('Controller', () => {
 
   beforeEach(() => {
     mockTool = new MockTool();
-    controller = new Controller(mockTool, '1.0.0');
+    controller = new Controller(mockTool, '1.0.0', async () => {});
   });
 
   describe('constructor', () => {
@@ -90,7 +90,7 @@ describe('Controller', () => {
     });
 
     it('should handle empty version string', () => {
-      const emptyVersionController = new Controller(mockTool, '');
+      const emptyVersionController = new Controller(mockTool, '', async () => {});
       expect(emptyVersionController).toBeInstanceOf(Controller);
     });
   });
@@ -109,7 +109,7 @@ describe('Controller', () => {
       const versions = ['2.0.0', '1.5.0-beta', '', '3.0.0-rc.1'];
 
       for (const version of versions) {
-        const versionController = new Controller(mockTool, version);
+        const versionController = new Controller(mockTool, version, async () => {});
         const req = createMockRequest();
         const res = createMockResponse();
 

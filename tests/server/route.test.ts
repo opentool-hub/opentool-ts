@@ -40,7 +40,7 @@ describe('opentoolRoutes', () => {
     MockedRouter.mockReturnValue(mockRouter);
 
     mockTool = new MockTool();
-    controller = new Controller(mockTool, '1.0.0');
+    controller = new Controller(mockTool, '1.0.0', async () => {});
   });
 
   afterEach(() => {
@@ -86,7 +86,7 @@ describe('opentoolRoutes', () => {
       opentoolRoutes(controller);
 
       expect(mockRouter.get).toHaveBeenCalledTimes(2); // /version and /load
-      expect(mockRouter.post).toHaveBeenCalledTimes(1); // /call
+      expect(mockRouter.post).toHaveBeenCalledTimes(3); // /call, /streamCall, /stop
     });
   });
 
@@ -200,8 +200,8 @@ describe('opentoolRoutes', () => {
 
   describe('controller binding', () => {
     it('should work with different controller instances', () => {
-      const controller1 = new Controller(mockTool, '1.0.0');
-      const controller2 = new Controller(mockTool, '2.0.0');
+      const controller1 = new Controller(mockTool, '1.0.0', async () => {});
+      const controller2 = new Controller(mockTool, '2.0.0', async () => {});
 
       const router1 = opentoolRoutes(controller1);
       const router2 = opentoolRoutes(controller2);
@@ -236,7 +236,7 @@ describe('opentoolRoutes', () => {
 
   describe('error handling', () => {
     it('should handle controller method errors gracefully', () => {
-      const errorController = new Controller(mockTool, '1.0.0');
+      const errorController = new Controller(mockTool, '1.0.0', async () => {});
       jest.spyOn(errorController, 'getVersion').mockImplementation(() => {
         throw new Error('Controller error');
       });
@@ -247,7 +247,7 @@ describe('opentoolRoutes', () => {
     });
 
     it('should allow controller methods to be async', async () => {
-      const asyncController = new Controller(mockTool, '1.0.0');
+      const asyncController = new Controller(mockTool, '1.0.0', async () => {});
       jest.spyOn(asyncController, 'getVersion').mockResolvedValue(undefined);
 
       opentoolRoutes(asyncController);
@@ -284,7 +284,7 @@ describe('opentoolRoutes', () => {
 
       // Should have exactly 3 route calls total
       const totalRouteCalls = mockRouter.get.mock.calls.length + mockRouter.post.mock.calls.length;
-      expect(totalRouteCalls).toBe(3);
+      expect(totalRouteCalls).toBe(5);
     });
   });
 
@@ -336,14 +336,14 @@ describe('opentoolRoutes', () => {
       }
 
       const customTool = new CustomTool();
-      const customController = new Controller(customTool, '2.0.0');
+      const customController = new Controller(customTool, '2.0.0', async () => {});
 
       expect(() => {
         opentoolRoutes(customController);
       }).not.toThrow();
 
       expect(mockRouter.get).toHaveBeenCalledTimes(2);
-      expect(mockRouter.post).toHaveBeenCalledTimes(1);
+      expect(mockRouter.post).toHaveBeenCalledTimes(3);
     });
 
     it('should maintain route order', () => {

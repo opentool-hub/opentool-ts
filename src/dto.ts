@@ -133,3 +133,31 @@ export class JsonRPCHttpResponseBody {
     return result;
   }
 }
+
+export class StatusType {
+  static readonly STOPPED = "stopped";
+}
+
+export class StatusInfo {
+  @Expose()
+  status: string;
+
+  @Expose()
+  serverId: string;
+
+  constructor(status: string, serverId: string) {
+    this.status = status;
+    this.serverId = serverId;
+  }
+
+  static fromJson(json: any): StatusInfo {
+    return new StatusInfo(json.status, json.serverId);
+  }
+
+  toJson(): any {
+    return {
+      status: this.status,
+      serverId: this.serverId
+    };
+  }
+}

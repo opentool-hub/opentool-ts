@@ -104,7 +104,7 @@ describe('DaemonClient', () => {
 
       const result = await client.register(registerInfo);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo.toJson());
       expect(result).toBeInstanceOf(RegisterResult);
       expect(result.id).toBe('daemon-12345');
       expect(result.error).toBeNull();
@@ -162,6 +162,7 @@ describe('DaemonClient', () => {
       );
 
       const axiosError: any = new Error('Connection refused');
+      axiosError.isAxiosError = true;
       axiosError.response = { status: 500, data: { message: 'Server error' } };
       mockAxiosInstance.post.mockRejectedValue(axiosError);
 
@@ -185,7 +186,7 @@ describe('DaemonClient', () => {
       const result = await client.register(registerInfo);
 
       expect(result.id).toBe('-1');
-      expect(result.error).toBe('Unknown error occurred');
+      expect(result.error).toBe('An unknown error occurred');
     });
 
     it('should handle registration without API keys', async () => {
@@ -233,7 +234,7 @@ describe('DaemonClient', () => {
 
       const result = await client.register(registerInfo);
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo.toJson());
       expect(result.id).toBe('daemon-multi-keys');
     });
   });
@@ -279,6 +280,7 @@ describe('DaemonClient', () => {
 
       const timeoutError: any = new Error('timeout of 5000ms exceeded');
       timeoutError.code = 'ECONNABORTED';
+      timeoutError.isAxiosError = true;
       mockAxiosInstance.post.mockRejectedValue(timeoutError);
 
       const result = await timeoutClient.register(registerInfo);

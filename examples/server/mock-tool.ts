@@ -4,6 +4,7 @@ import { OpenTool } from '../../src/models/opentool';
 import { OpenToolJsonLoader } from '../../src/utils/json-loader';
 import { FunctionNotSupportedException, ToolBreakException } from '../../src/tool/exception';
 import { MockUtil } from './mock-util';
+import { EventType } from '../../src/tool/model';
 
 export class MockTool extends Tool {
   private mockUtil: MockUtil = new MockUtil();
@@ -39,6 +40,17 @@ export class MockTool extends Tool {
       return { "result": "Delete successfully." };
     } else {
       return new FunctionNotSupportedException(name).toJson();
+    }
+  }
+
+  async streamCall(name: string, args: any, sendEvent: (event: string, data: any) => void): Promise<void> {
+    if (name === "sequentiallyRead") {
+      this.mockUtil.sequentiallyRead((data: string) => {
+        sendEvent(EventType.DATA, { "data": data });
+      });
+      sendEvent(EventType.DONE, {});
+    } else {
+      sendEvent(EventType.ERROR, new FunctionNotSupportedException(name).toJson());
     }
   }
 

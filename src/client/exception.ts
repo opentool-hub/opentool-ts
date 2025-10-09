@@ -75,17 +75,65 @@ export class OpenToolServerNoAccessException extends Error {
 }
 
 export class OpenToolServerCallException extends Error {
+
   readonly message!: string;
 
+
+
   constructor(message: string) {
+
     super(message);
+
     Object.defineProperty(this, 'message', { value: message, writable: false });
+
     this.name = 'OpenToolServerCallException';
+
   }
 
+
+
   toJson(): any {
+
     return {
+
       message: this.message
+
     };
+
   }
+
+}
+
+
+
+export class CallStoppedException extends Error {
+
+  readonly message!: string;
+
+
+
+  constructor() {
+
+    const message = 'Call stopped by user';
+
+    super(message);
+
+    Object.defineProperty(this, 'message', { value: message, writable: false });
+
+    this.name = 'CallStoppedException';
+
+  }
+
+
+
+  toJson(): any {
+
+    return {
+
+      message: this.message
+
+    };
+
+  }
+
 }

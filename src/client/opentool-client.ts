@@ -1,16 +1,22 @@
-import axios, { AxiosInstance } from 'axios';
-import { VersionDto, JsonRPCHttpRequestBody, JsonRPCHttpResponseBody, DEFAULT_PORT, DEFAULT_PREFIX } from '../dto';
+import axios, { AxiosInstance, ResponseType } from 'axios';
+import { VersionDto, JsonRPCHttpRequestBody, JsonRPCHttpResponseBody, DEFAULT_PORT, DEFAULT_PREFIX, StatusInfo } from '../dto';
 import { FunctionCall, ToolReturn } from '../llm/model';
 import { OpenTool } from '../models/opentool';
-import { 
-  OpenToolServerUnauthorizedException, 
+import {
+  OpenToolServerUnauthorizedException,
   OpenToolServerNoAccessException,
-  OpenToolServerCallException
+  OpenToolServerCallException,
+  CallStoppedException
 } from './exception';
+import { EventType } from '../tool/model';
+import { Readable } from 'stream';
 
 export abstract class Client {
   abstract version(): Promise<VersionDto>;
   abstract call(functionCall: FunctionCall): Promise<ToolReturn>;
+  abstract streamCall(functionCall: FunctionCall, onToolReturn: (event: string, toolReturn: ToolReturn) => void): Promise<void>;
+  abstract stopStreamCall(): void;
+  abstract stop(): Promise<StatusInfo | null>;
   async load(): Promise<OpenTool | null> {
     return null;
   }
@@ -23,6 +29,7 @@ export class OpenToolClient extends Client {
   private prefix: string = DEFAULT_PREFIX;
   private apiKey?: string;
   private axiosInstance: AxiosInstance;
+  private streamCallAbortController: AbortController | null = null;
 
   constructor(options?: { isSSL?: boolean; host?: string; port?: number; apiKey?: string }) {
     super();
@@ -89,6 +96,67 @@ export class OpenToolClient extends Client {
     }
   }
 
+  async streamCall(functionCall: FunctionCall, onToolReturn: (event: string, toolReturn: ToolReturn) => void): Promise<void> {
+    this.streamCallAbortController = new AbortController();
+    const signal = this.streamCallAbortController.signal;
+
+    return new Promise(async (resolve, reject) => {
+      try {
+        const requestBody = new JsonRPCHttpRequestBody(functionCall.name, functionCall.id, functionCall.arguments);
+        const response = await this.axiosInstance.post('/streamCall', requestBody.toJson(), {
+            responseType: 'stream' as ResponseType,
+            signal: signal,
+        });
+
+        const stream = response.data as Readable;
+
+        stream.on('data', (chunk: Buffer) => {
+            const sseString = chunk.toString();
+            const eventRegex = /event:(.*?)\ndata:(.*?)\n\n/g;
+            let match;
+            while ((match = eventRegex.exec(sseString)) !== null) {
+                const event = match[1];
+                const data = JSON.parse(match[2]);
+
+                if(event === EventType.START) {
+                    onToolReturn(event, new ToolReturn(functionCall.id, data));
+                } else if(event === EventType.DATA || event === EventType.ERROR) {
+                    const responseBody = JsonRPCHttpResponseBody.fromJson(data);
+                    if (responseBody.error != null) {
+                        stream.emit('error', new OpenToolServerCallException(responseBody.error.message));
+                        return;
+                    }
+                    onToolReturn(event, new ToolReturn(functionCall.id, responseBody.result));
+                }
+            }
+        });
+
+        stream.on('end', () => {
+            onToolReturn(EventType.DONE, new ToolReturn(functionCall.id, {[EventType.DONE]: functionCall.name}));
+            resolve();
+        });
+
+        stream.on('error', (err) => {
+            reject(err);
+        });
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.name === 'CanceledError') {
+          reject(new CallStoppedException());
+        } else {
+          reject(error);
+        }
+      } finally {
+        this.streamCallAbortController = null;
+      }
+    });
+  }
+
+  stopStreamCall(): void {
+    if (this.streamCallAbortController) {
+      this.streamCallAbortController.abort();
+    }
+  }
+
   async load(): Promise<OpenTool | null> {
     try {
       const response = await this.axiosInstance.get('/load');
@@ -98,6 +166,18 @@ export class OpenToolClient extends Client {
       return OpenTool.fromJson(response.data);
     } catch (error) {
       return null;
+    }
+  }
+
+  async stop(): Promise<StatusInfo | null> {
+    try {
+        const response = await this.axiosInstance.post('/stop');
+        if (response.status !== 200) {
+            return null;
+        }
+        return StatusInfo.fromJson(response.data);
+    } catch (error) {
+        return null;
     }
   }
 }

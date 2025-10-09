@@ -2,6 +2,11 @@ export class MockUtil {
   private storage: Map<number, string> = new Map();
   private nextId: number = 1;
 
+  constructor() {
+    this.create("Hello");
+    this.create("World");
+  }
+
   count(): number {
     return this.storage.size;
   }
@@ -18,6 +23,12 @@ export class MockUtil {
       throw new Error(`No text found with id: ${id}`);
     }
     return text;
+  }
+
+  sequentiallyRead(onData: (data: string) => void): void {
+    for (const data of this.storage.values()) {
+      onData(data);
+    }
   }
 
   update(id: number, text: string): void {

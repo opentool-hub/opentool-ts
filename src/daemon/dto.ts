@@ -1,53 +1,42 @@
-import { IsString, IsNumber, IsArray, IsOptional } from 'class-validator';
-
 export class RegisterInfo {
-  @IsString()
-  file: string;
+    file: string;
+    host: string;
+    port: number;
+    prefix: string;
+    pid: number;
+    apiKeys?: string[];
 
-  @IsString()
-  host: string;
+    constructor(file: string, host: string, port: number, prefix: string, pid: number, apiKeys?: string[]) {
+        this.file = file;
+        this.host = host;
+        this.port = port;
+        this.prefix = prefix;
+        this.pid = pid;
+        this.apiKeys = apiKeys;
+    }
 
-  @IsNumber()
-  port: number;
-
-  @IsString()
-  prefix: string;
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  apiKeys?: string[];
-
-  @IsNumber()
-  pid: number;
-
-  constructor(
-    file: string,
-    host: string,
-    port: number,
-    prefix: string,
-    pid: number,
-    apiKeys?: string[]
-  ) {
-    this.file = file;
-    this.host = host;
-    this.port = port;
-    this.prefix = prefix;
-    this.pid = pid;
-    this.apiKeys = apiKeys;
-  }
+    toJson(): any {
+        return {
+            file: this.file,
+            host: this.host,
+            port: this.port,
+            prefix: this.prefix,
+            pid: this.pid,
+            apiKeys: this.apiKeys,
+        };
+    }
 }
 
 export class RegisterResult {
-  @IsString()
-  id: string;
+    id: string;
+    error?: string;
 
-  @IsOptional()
-  @IsString()
-  error?: string;
+    constructor(id: string, error?: string) {
+        this.id = id;
+        this.error = error;
+    }
 
-  constructor(id: string, error?: string) {
-    this.id = id;
-    this.error = error;
-  }
+    static fromJson(json: any): RegisterResult {
+        return new RegisterResult(json.id, json.error);
+    }
 }

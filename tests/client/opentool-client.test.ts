@@ -3,11 +3,13 @@ import { OpenToolClient, Client } from '../../src/client/opentool-client';
 import { 
   OpenToolServerUnauthorizedException,
   OpenToolServerNoAccessException, 
-  OpenToolServerCallException 
+  OpenToolServerCallException,
+  CallStoppedException
 } from '../../src/client/exception';
 import { FunctionCall, ToolReturn } from '../../src/llm/model';
 import { VersionDto } from '../../src/dto';
 import { mockAxiosResponse, mockAxiosError } from '../helpers/test-utils';
+import { Readable } from 'stream';
 
 // Mock axios
 jest.mock('axios');
@@ -533,26 +535,136 @@ describe('OpenToolClient', () => {
       expect(result.result.echo).toBe('Hello World');
     });
 
-    it('should handle authentication workflow', async () => {
-      // Test that API key is included in all requests
-      mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse({ version: '1.0.0' }));
-      mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
-        jsonrpc: '2.0.0',
-        result: { authenticated: true },
-        id: 'auth-test'
-      }));
+        it('should handle authentication workflow', async () => {
 
-      await client.version();
-      await client.load();
-      await client.call(new FunctionCall('auth-test', 'protected_function', {}));
+          // Test that API key is included in all requests
 
-      // Verify axios instance was created with auth headers
-      expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'test.example.com',
-        headers: {
-          'Authorization': 'Bearer integration-test-key'
+          mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse({ version: '1.0.0' }));
+
+          mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
+
+            jsonrpc: '2.0.0',
+
+            result: { authenticated: true },
+
+            id: 'auth-test'
+
+          }));
+
+    
+
+          await client.version();
+
+          await client.load();
+
+          await client.call(new FunctionCall('auth-test', 'protected_function', {}));
+
+    
+
+          // Verify axios instance was created with auth headers
+
+          expect(mockedAxios.create).toHaveBeenCalledWith({
+
+            baseURL: 'test.example.com',
+
+            headers: {
+
+              'Authorization': 'Bearer integration-test-key'
+
+            }
+
+          });
+
+        });
+
+      });
+
+    
+
+      describe('streamCall', () => {
+    beforeEach(() => {
+      client = new OpenToolClient();
+    });
+
+    it('should handle streaming events correctly', (done) => {
+      const functionCall = new FunctionCall('stream-123', 'stream_function', { input: 'stream_data' });
+      const onToolReturn = jest.fn((event, toolReturn) => {
+        if (event === 'done') {
+          expect(onToolReturn).toHaveBeenCalledWith('start', expect.any(ToolReturn));
+          expect(onToolReturn).toHaveBeenCalledWith('data', expect.any(ToolReturn));
+          expect(onToolReturn.mock.calls[0][1].result).toEqual({ status: 'started' });
+          expect(onToolReturn.mock.calls[1][1].result).toEqual({ chunk: 1 });
+          done();
         }
       });
+
+      const mockStream = new Readable({ read() {} });
+      mockAxiosInstance.post.mockResolvedValue({ data: mockStream });
+
+      client.streamCall(functionCall, onToolReturn);
+
+      process.nextTick(() => {
+        mockStream.push('event:start\ndata:{"status":"started"}\n\n');
+        mockStream.push('event:data\ndata:{"jsonrpc":"2.0","result":{"chunk":1},"id":"stream-123"}\n\n');
+        mockStream.push(null);
+      });
+    });
+
+    it('should stop a streaming call and throw CallStoppedException', async () => {
+      const functionCall = new FunctionCall('stream-cancel', 'long_stream', {});
+      const onToolReturn = jest.fn();
+
+      const CanceledError = new Error('Canceled');
+      CanceledError.name = 'CanceledError';
+      mockedAxios.isAxiosError.mockImplementation((error: any) => {
+        return error && (error.isAxiosError === true || error.name === 'CanceledError');
+      });
+
+      let rejectPromise: (reason?: any) => void;
+      const mockPromise = new Promise((resolve, reject) => {
+        rejectPromise = reject;
+      });
+      mockAxiosInstance.post.mockImplementation(async (url: any, data: any, config: { signal: AbortSignal }) => {
+        config.signal.addEventListener('abort', () => {
+          rejectPromise(CanceledError);
+        });
+        return mockPromise;
+      });
+
+      const streamPromise = client.streamCall(functionCall, onToolReturn);
+      
+      // Give the event listener a moment to attach
+      await new Promise(resolve => process.nextTick(resolve));
+
+      client.stopStreamCall();
+
+      await expect(streamPromise).rejects.toThrow(CallStoppedException);
+      expect(onToolReturn).not.toHaveBeenCalled();
+    });
+
+    it('should throw OpenToolServerCallException on stream error event', async () => {
+      const functionCall = new FunctionCall('stream-error', 'error_function', {});
+      const onToolReturn = jest.fn();
+
+      const mockStream = new Readable({ read() {} });
+      mockAxiosInstance.post.mockResolvedValue({ data: mockStream });
+
+      const streamPromise = client.streamCall(functionCall, onToolReturn);
+
+      process.nextTick(() => {
+        const errorData = {
+          jsonrpc: '2.0',
+          error: { code: -32000, message: 'Something went wrong on the server' },
+          id: 'stream-error'
+        };
+        mockStream.push(`event:error\ndata:${JSON.stringify(errorData)}\n\n`);
+      });
+
+      await expect(streamPromise).rejects.toThrow(OpenToolServerCallException);
+      await expect(streamPromise).rejects.toThrow('Something went wrong on the server');
     });
   });
-});
+
+    });
+
+    

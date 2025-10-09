@@ -28,6 +28,7 @@ export class OpenToolServer extends Server {
   private apiKeys: string[] = [];
   private server?: HttpServer;
   private app: Express;
+  private controller: Controller;
 
   constructor(
     tool: Tool, 
@@ -41,6 +42,7 @@ export class OpenToolServer extends Server {
     if (options?.apiKeys && options.apiKeys.length > 0) this.apiKeys = options.apiKeys;
 
     this.app = express();
+    this.controller = new Controller(this.tool, this.version, this.stop.bind(this));
     this.setupMiddleware();
     this.setupRoutes();
   }
@@ -54,8 +56,7 @@ export class OpenToolServer extends Server {
   }
 
   private setupRoutes(): void {
-    const controller = new Controller(this.tool, this.version);
-    const routes = opentoolRoutes(controller);
+    const routes = opentoolRoutes(this.controller);
     this.app.use(this.prefix, routes);
   }
 
@@ -81,6 +82,7 @@ export class OpenToolServer extends Server {
             console.log(`WARNING: Register to daemon failed. (${result.error})`);
             console.log("Tool Running in SOLO mode.");
           } else {
+            this.controller.setServerId(result.id);
             console.log(`Register to daemon successfully, id: ${result.id}, pid: ${process.pid}`);
           }
         } catch (error) {
@@ -99,10 +101,14 @@ export class OpenToolServer extends Server {
   async stop(): Promise<void> {
     return new Promise((resolve, reject) => {
       if (this.server) {
+        console.log("Shutting down server...");
         this.server.close((error) => {
           if (error) {
+            console.error("Error shutting down server:", error);
             reject(error);
           } else {
+            console.log("Server stopped.");
+            this.server = undefined;
             resolve();
           }
         });
