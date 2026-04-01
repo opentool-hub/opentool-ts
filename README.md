@@ -2,7 +2,14 @@
 
 English | [中文](README-zh_CN.md)
 
-A TypeScript client and server SDK for OpenTool with JSON Spec Parser.
+A TypeScript SDK for hosting or consuming OpenTool-compatible agents, with HTTP/JSON-RPC client and server runtimes plus a JSON schema loader.
+
+## Library Entrypoints
+
+- `opentool-ts` - full SDK surface
+- `opentool-ts/opentool-server` - server runtime, CLI helpers, and tool abstractions
+- `opentool-ts/opentool-client` - HTTP client, DTOs, and LLM models
+- `opentool-ts/opentool-schema` - JSON specification models and loader
 
 ## Quick Start
 
@@ -40,29 +47,40 @@ npm run build
 
 ```typescript
 import 'reflect-metadata';
-import { Tool, Server, OpenToolServer } from 'opentool-ts';
+import {
+  CLI_ARGUMENT_APIKEYS,
+  CLI_ARGUMENT_HOST,
+  CLI_ARGUMENT_PORT,
+  CLI_ARGUMENT_TAG,
+  CliArguments,
+  CliTool,
+  OpenToolServer
+} from 'opentool-ts/opentool-server';
 import { MockTool } from './mock-tool';
 
-const tool: Tool = new MockTool();
-const server: Server = new OpenToolServer(tool, "0.0.1", {
-  apiKeys: ["your-api-key"]
+const cliArguments = new CliArguments(process.argv.slice(2))
+  .addCustomMultiOption('seed');
+
+const tool: CliTool = new MockTool();
+const server = new OpenToolServer(tool, '0.0.1', {
+  cliArguments
 });
 
 await server.start();
 ```
 
+Supported CLI flags:
+
+- `--opentoolServerTag`
+- `--opentoolServerHost`
+- `--opentoolServerPort`
+- `--opentoolServerApiKeys` (repeatable)
+
 ### Client Example
 
 ```typescript
 import 'reflect-metadata';
-import { 
-  Client, 
-  OpenToolClient, 
-  FunctionCall, 
-  ToolReturn, 
-  VersionDto,
-  OpenTool 
-} from 'opentool-ts';
+import { Client, OpenToolClient, FunctionCall, ToolReturn, VersionDto, OpenTool } from 'opentool-ts/opentool-client';
 
 const client: Client = new OpenToolClient({ 
   apiKey: "your-api-key" 
@@ -90,7 +108,8 @@ try {
 
 - Default port: `9627`
 - Both client and server support custom ports
-- Tools must implement `call` method, optionally implement `load` method
+- Tools must implement `call`, can optionally implement `init`, `streamCall`, `load`, and `dispose`
+- `CliTool` can preprocess parsed arguments in `initArgs`, then receive the final payload in `init`
 - Recommended to use OpenTool specification JSON format to describe tools
 
 ## API Reference

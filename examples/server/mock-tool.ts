@@ -1,13 +1,21 @@
 import * as path from 'path';
-import { Tool } from '../../src/tool/tool';
+import { CliTool } from '../../src/server/cli-tool';
 import { OpenTool } from '../../src/models/opentool';
 import { OpenToolJsonLoader } from '../../src/utils/json-loader';
 import { FunctionNotSupportedException, ToolBreakException } from '../../src/tool/exception';
 import { MockUtil } from './mock-util';
 import { EventType } from '../../src/tool/model';
 
-export class MockTool extends Tool {
+export class MockTool extends CliTool {
   private mockUtil: MockUtil = new MockUtil();
+
+  async initArgs(args?: { [key: string]: any } | null): Promise<{ [key: string]: any } | null> {
+    const newValues = args?.newValues;
+    if (Array.isArray(newValues)) {
+      newValues.forEach((value) => this.mockUtil.create(String(value)));
+    }
+    return args ?? null;
+  }
 
   async call(name: string, args?: { [key: string]: any }): Promise<{ [key: string]: any }> {
     if (name === "count") {

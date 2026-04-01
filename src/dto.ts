@@ -3,6 +3,13 @@ import { Expose } from 'class-transformer';
 export const JSONRPC_VERSION = "2.0.0";
 export const DEFAULT_PORT = 9627;
 export const DEFAULT_PREFIX = "/opentool";
+export const DEFAULT_TOOL_TAG = "latest";
+export const DEFAULT_TOOL_HOST = "0.0.0.0";
+export const DEFAULT_TOOL_PORT = DEFAULT_PORT;
+export const CLI_ARGUMENT_TAG = "opentoolServerTag";
+export const CLI_ARGUMENT_HOST = "opentoolServerHost";
+export const CLI_ARGUMENT_PORT = "opentoolServerPort";
+export const CLI_ARGUMENT_APIKEYS = "opentoolServerApiKeys";
 
 export class VersionDto {
   @Expose()

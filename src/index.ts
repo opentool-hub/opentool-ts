@@ -18,7 +18,14 @@ export {
   JsonRPCHttpResponseBodyError,
   JSONRPC_VERSION,
   DEFAULT_PORT,
-  DEFAULT_PREFIX
+  DEFAULT_PREFIX,
+  DEFAULT_TOOL_TAG,
+  DEFAULT_TOOL_HOST,
+  DEFAULT_TOOL_PORT,
+  CLI_ARGUMENT_TAG,
+  CLI_ARGUMENT_HOST,
+  CLI_ARGUMENT_PORT,
+  CLI_ARGUMENT_APIKEYS
 } from './dto';
 
 // LLM Models
@@ -40,6 +47,8 @@ export { Server, OpenToolServer } from './server/opentool-server';
 export { Controller } from './server/controller';
 export { opentoolRoutes } from './server/route';
 export { checkAuthorization } from './server/middleware';
+export { CliArguments } from './server/cli-arguments';
+export { CliTool } from './server/cli-tool';
 
 // Tool
 export { Tool } from './tool/tool';

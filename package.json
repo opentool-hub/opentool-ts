@@ -1,9 +1,27 @@
 {
   "name": "opentool-ts",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "OpenTool client and server SDK for TypeScript, providing a JSON Spec Parser.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./opentool-server": {
+      "types": "./dist/src/opentool-server.d.ts",
+      "default": "./dist/src/opentool-server.js"
+    },
+    "./opentool-client": {
+      "types": "./dist/src/opentool-client.d.ts",
+      "default": "./dist/src/opentool-client.js"
+    },
+    "./opentool-schema": {
+      "types": "./dist/src/opentool-schema.d.ts",
+      "default": "./dist/src/opentool-schema.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "dev:server": "ts-node examples/server/main.ts",

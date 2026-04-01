@@ -3,6 +3,7 @@ import { Client, OpenToolClient, VersionDto, FunctionCall, ToolReturn, OpenTool,
 
 async function main(): Promise<void> {
   const client: Client = new OpenToolClient({ 
+    port: 17002,
     apiKey: "bb31b6a6-1fda-4214-8cd6-b1403842070c" 
   });
 

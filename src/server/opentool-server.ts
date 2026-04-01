@@ -4,9 +4,20 @@ import { Tool } from '../tool/tool';
 import { Controller } from './controller';
 import { opentoolRoutes } from './route';
 import { checkAuthorization } from './middleware';
-import { DEFAULT_PORT, DEFAULT_PREFIX } from '../dto';
+import {
+  CLI_ARGUMENT_APIKEYS,
+  CLI_ARGUMENT_HOST,
+  CLI_ARGUMENT_PORT,
+  CLI_ARGUMENT_TAG,
+  DEFAULT_PREFIX,
+  DEFAULT_TOOL_HOST,
+  DEFAULT_TOOL_PORT,
+  DEFAULT_TOOL_TAG
+} from '../dto';
 import { DaemonClient } from '../daemon/client';
 import { RegisterInfo, RegisterResult } from '../daemon/dto';
+import { CliArguments } from './cli-arguments';
+import { CliTool } from './cli-tool';
 
 export abstract class Server {
   protected tool: Tool;
@@ -22,29 +33,29 @@ export abstract class Server {
 }
 
 export class OpenToolServer extends Server {
-  private ip: string = "0.0.0.0";
-  private port: number = DEFAULT_PORT;
+  private ip: string = DEFAULT_TOOL_HOST;
+  private port: number = DEFAULT_TOOL_PORT;
   private prefix: string = DEFAULT_PREFIX;
   private apiKeys: string[] = [];
   private server?: HttpServer;
   private app: Express;
   private controller: Controller;
+  private cliArguments?: CliArguments;
 
   constructor(
     tool: Tool, 
-    version: string, 
-    options?: { ip?: string; port?: number; apiKeys?: string[] }
+    version?: string, 
+    options?: { ip?: string; port?: number; apiKeys?: string[]; cliArguments?: CliArguments }
   ) {
-    super(tool, version);
+    super(tool, version ?? DEFAULT_TOOL_TAG);
     
     if (options?.ip && options.ip.length > 0) this.ip = options.ip;
     if (options?.port && options.port > 0) this.port = options.port;
     if (options?.apiKeys && options.apiKeys.length > 0) this.apiKeys = options.apiKeys;
+    this.cliArguments = options?.cliArguments;
 
     this.app = express();
     this.controller = new Controller(this.tool, this.version, this.stop.bind(this));
-    this.setupMiddleware();
-    this.setupRoutes();
   }
 
   private setupMiddleware(): void {
@@ -60,7 +71,38 @@ export class OpenToolServer extends Server {
     this.app.use(this.prefix, routes);
   }
 
+  private async initCli(): Promise<void> {
+    if (!(this.tool instanceof CliTool) || this.cliArguments == null) {
+      await this.tool.init(undefined);
+      return;
+    }
+
+    const cliArgs = this.cliArguments.parse();
+    const nextArgs = await this.tool.initArgs(cliArgs);
+    const resolvedArgs = nextArgs ?? cliArgs;
+
+    const toolTag = resolvedArgs[CLI_ARGUMENT_TAG];
+    const toolHost = resolvedArgs[CLI_ARGUMENT_HOST];
+    const toolPort = resolvedArgs[CLI_ARGUMENT_PORT];
+    const toolApiKeys = resolvedArgs[CLI_ARGUMENT_APIKEYS];
+
+    this.version = typeof toolTag === 'string' && toolTag.length > 0 ? toolTag : this.version;
+    this.ip = typeof toolHost === 'string' && toolHost.length > 0 ? toolHost : this.ip;
+
+    const parsedPort = typeof toolPort === 'string' ? Number.parseInt(toolPort, 10) : undefined;
+    this.port = parsedPort && parsedPort > 0 ? parsedPort : this.port;
+    this.apiKeys = Array.isArray(toolApiKeys) && toolApiKeys.length > 0 ? toolApiKeys : this.apiKeys;
+
+    await this.tool.init(resolvedArgs);
+  }
+
   async start(): Promise<void> {
+    await this.initCli();
+    this.app = express();
+    this.controller = new Controller(this.tool, this.version || DEFAULT_TOOL_TAG, this.stop.bind(this));
+    this.setupMiddleware();
+    this.setupRoutes();
+
     return new Promise(async (resolve, reject) => {
       this.server = this.app.listen(this.port, this.ip, async () => {
         console.log(`Start Server: http://${this.ip}:${this.port}${this.prefix}`);

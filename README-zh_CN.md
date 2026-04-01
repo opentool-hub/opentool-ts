@@ -2,7 +2,14 @@
 
 [English](README.md) | 中文
 
-OpenTool 的 TypeScript 客户端和服务端 SDK，提供 JSON 规范解析器。
+OpenTool 的 TypeScript SDK，可用于托管或调用兼容 OpenTool 的 Agent，包含 HTTP/JSON-RPC 客户端、服务端运行时和 JSON 规范加载器。
+
+## 库入口
+
+- `opentool-ts` - 完整 SDK
+- `opentool-ts/opentool-server` - 服务端运行时、CLI 辅助类和工具抽象
+- `opentool-ts/opentool-client` - HTTP 客户端、DTO 和 LLM 模型
+- `opentool-ts/opentool-schema` - JSON 规范模型和加载器
 
 ## 快速开始
 
@@ -40,12 +47,19 @@ npm run build
 
 ```typescript
 import 'reflect-metadata';
-import { Tool, Server, OpenToolServer } from 'opentool-ts';
+import {
+  CliArguments,
+  CliTool,
+  OpenToolServer
+} from 'opentool-ts/opentool-server';
 import { MockTool } from './mock-tool';
 
-const tool: Tool = new MockTool();
-const server: Server = new OpenToolServer(tool, "0.0.1", {
-  apiKeys: ["your-api-key"]
+const cliArguments = new CliArguments(process.argv.slice(2))
+  .addCustomMultiOption('seed');
+
+const tool: CliTool = new MockTool();
+const server = new OpenToolServer(tool, '0.0.1', {
+  cliArguments
 });
 
 await server.start();
@@ -55,14 +69,7 @@ await server.start();
 
 ```typescript
 import 'reflect-metadata';
-import { 
-  Client, 
-  OpenToolClient, 
-  FunctionCall, 
-  ToolReturn, 
-  VersionDto,
-  OpenTool 
-} from 'opentool-ts';
+import { Client, OpenToolClient, FunctionCall, ToolReturn, VersionDto, OpenTool } from 'opentool-ts/opentool-client';
 
 const client: Client = new OpenToolClient({ 
   apiKey: "your-api-key" 
@@ -90,7 +97,8 @@ try {
 
 - 默认端口：`9627`
 - 客户端和服务端都支持自定义端口
-- 工具需要实现 `call` 方法，可选实现 `load` 方法
+- 工具需要实现 `call`，也可选实现 `init`、`streamCall`、`load`、`dispose`
+- `CliTool` 可先在 `initArgs` 中处理解析后的 CLI 参数，再在 `init` 中拿到最终参数
 - 建议使用 OpenTool 规范的 JSON 格式描述工具
 
 ## API 参考
