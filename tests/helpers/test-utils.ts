@@ -4,6 +4,7 @@ import { FunctionModel } from '../../src/models/function-model';
 import { Parameter } from '../../src/models/parameter';
 import { Return } from '../../src/models/return';
 import { Schema, SchemaType } from '../../src/models/schema';
+import { JSONRPC_VERSION } from '../../src/dto';
 
 export class TestDataFactory {
   static createMockInfo(title: string = 'Test Tool', version: string = '1.0.0', description?: string): Info {
@@ -73,7 +74,7 @@ export class TestDataFactory {
 
   static createMockJsonRpcRequest() {
     return {
-      jsonrpc: '2.0.0',
+      jsonrpc: JSONRPC_VERSION,
       method: 'test_method',
       params: { test: 'value' },
       id: 'test-id-123'
@@ -82,7 +83,7 @@ export class TestDataFactory {
 
   static createMockJsonRpcResponse() {
     return {
-      jsonrpc: '2.0.0',
+      jsonrpc: JSONRPC_VERSION,
       result: { success: true },
       id: 'test-id-123'
     };
@@ -90,7 +91,7 @@ export class TestDataFactory {
 
   static createMockJsonRpcErrorResponse() {
     return {
-      jsonrpc: '2.0.0',
+      jsonrpc: JSONRPC_VERSION,
       error: {
         code: -32602,
         message: 'Invalid params'

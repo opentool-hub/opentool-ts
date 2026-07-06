@@ -1,8 +1,22 @@
 import axios from 'axios';
-import { DaemonClient, DAEMON_DEFAULT_PORT, DAEMON_DEFAULT_PREFIX } from '../../src/daemon/client';
-import { RegisterInfo, RegisterResult } from '../../src/daemon/dto';
+import { Readable } from 'stream';
+import {
+  DAEMON_API_KEY_HEADER,
+  DAEMON_DEFAULT_PORT,
+  DAEMON_DEFAULT_PREFIX,
+  DaemonClient,
+} from '../../src/daemon/client';
+import {
+  CommandResultDto,
+  DaemonVersionDto,
+  ToolDto,
+  ToolIdDto,
+  ToolLifecycleEventDto,
+  ToolLifecycleEventType,
+  ToolWithApiKeyDto,
+} from '../../src/daemon/dto';
+import { FunctionCall, ToolReturn } from '../../src/llm/model';
 
-// Mock axios
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
@@ -12,443 +26,198 @@ describe('DaemonClient', () => {
 
   beforeEach(() => {
     mockAxiosInstance = {
+      get: jest.fn(),
       post: jest.fn(),
+      delete: jest.fn(),
     };
     mockedAxios.create.mockReturnValue(mockAxiosInstance);
+    client = new DaemonClient();
   });
 
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('constants', () => {
-    it('should define correct default values', () => {
-      expect(DAEMON_DEFAULT_PORT).toBe(19627);
-      expect(DAEMON_DEFAULT_PREFIX).toBe('/opentool-daemon');
+  it('uses the current daemon defaults', () => {
+    expect(DAEMON_DEFAULT_PORT).toBe(19627);
+    expect(DAEMON_DEFAULT_PREFIX).toBe('/opentool-daemon');
+    expect(mockedAxios.create).toHaveBeenCalledWith({
+      baseURL: 'http://localhost:19627/opentool-daemon',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
     });
   });
 
-  describe('constructor', () => {
-    it('should create client with default port', () => {
-      client = new DaemonClient();
+  it('builds a base URL from host, port, and prefix', () => {
+    new DaemonClient({ host: '127.0.0.1', port: 20000, prefix: '/daemon' });
 
-      expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:19627/opentool-daemon',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
-      });
-    });
-
-    it('should create client with custom port', () => {
-      client = new DaemonClient(8080);
-
-      expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:8080/opentool-daemon',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
-      });
-    });
-
-    it('should ignore zero or negative port', () => {
-      client = new DaemonClient(0);
-
-      expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:19627/opentool-daemon',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
-      });
-
-      jest.clearAllMocks();
-
-      client = new DaemonClient(-1);
-
-      expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:19627/opentool-daemon',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }
-      });
+    expect(mockedAxios.create).toHaveBeenLastCalledWith({
+      baseURL: 'http://127.0.0.1:20000/daemon',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
     });
   });
 
-  describe('register', () => {
-    beforeEach(() => {
-      client = new DaemonClient();
+  it('loads daemon version', async () => {
+    mockAxiosInstance.get.mockResolvedValue({
+      data: { name: 'OpenTool Daemon', version: '0.1.0' },
     });
 
-    it('should register successfully', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234,
-        ['api-key-1']
-      );
+    const result = await client.version();
 
-      const mockResponse = {
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith('/version');
+    expect(result).toBeInstanceOf(DaemonVersionDto);
+    expect(result.version).toBe('0.1.0');
+  });
+
+  it('lists tools', async () => {
+    mockAxiosInstance.get.mockResolvedValue({
+      data: [
+        {
+          id: 'tool-1',
+          alias: 'alpha',
+          host: '127.0.0.1',
+          port: 17001,
+          status: 'RUNNING',
+        },
+      ],
+    });
+
+    const result = await client.listTools(true);
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith('/tools/list', {
+      params: { all: '1' },
+    });
+    expect(result[0]).toBeInstanceOf(ToolDto);
+    expect(result[0].id).toBe('tool-1');
+  });
+
+  it('lists tools with daemon API key', async () => {
+    mockAxiosInstance.get.mockResolvedValue({
+      data: [
+        {
+          id: 'tool-1',
+          alias: 'alpha',
+          host: '127.0.0.1',
+          port: 17001,
+          apiKey: 'tool_pk_abc',
+          status: 'RUNNING',
+        },
+      ],
+    });
+
+    const result = await client.listToolsWithApiKeys('daemon-key', false);
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith('/tools/listWithApiKeys', {
+      params: { all: '0' },
+      headers: {
+        [DAEMON_API_KEY_HEADER]: 'daemon-key',
+      },
+    });
+    expect(result[0]).toBeInstanceOf(ToolWithApiKeyDto);
+    expect(result[0].apiKey).toBe('tool_pk_abc');
+  });
+
+  it('creates a tool from SSE command output', async () => {
+    const stream = new Readable({ read() {} });
+    mockAxiosInstance.post.mockResolvedValue({ data: stream });
+
+    const promise = client.createTool('srv-1', {
+      hostType: 'local',
+      timeoutSeconds: 20,
+      args: ['--foo bar'],
+    });
+
+    stream.push('event:data\ndata:{"command":"run","output":"ready"}\n\n');
+    stream.push(null);
+
+    const result = await promise;
+
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+      '/tools/create',
+      { args: ['--foo bar'] },
+      {
+        params: { serverId: 'srv-1', hostType: 'local', timeout: '20' },
+        headers: { Accept: 'text/event-stream' },
+        responseType: 'stream',
+      }
+    );
+    expect(result).toBeInstanceOf(CommandResultDto);
+    expect(result.output).toBe('ready');
+  });
+
+  it('subscribes to tool lifecycle events', async () => {
+    const stream = new Readable({ read() {} });
+    const onEvent = jest.fn();
+    mockAxiosInstance.get.mockResolvedValue({ data: stream });
+
+    const promise = client.subscribeToolEvents('daemon-key', onEvent);
+
+    stream.push('event:ready\ndata:{"message":"subscribed"}\n\n');
+    stream.push(
+      'event:tool.ready\ndata:{"type":"tool.ready","reason":"started","tool":{"id":"tool-1","alias":"alpha","host":"127.0.0.1","port":17001,"status":"RUNNING"},"occurredAt":"2026-03-07T00:01:05.000Z"}\n\n'
+    );
+    stream.push(null);
+
+    await promise;
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent.mock.calls[0][0]).toBeInstanceOf(ToolLifecycleEventDto);
+    expect(onEvent.mock.calls[0][0].type).toBe(ToolLifecycleEventType.READY);
+  });
+
+  it('calls and streams tool functions through the daemon', async () => {
+    const functionCall = new FunctionCall('call-1', 'status', { depth: 1 });
+    mockAxiosInstance.post
+      .mockResolvedValueOnce({ data: { id: 'call-1', result: { ok: true } } })
+      .mockResolvedValueOnce({
+        data: (() => {
+          const stream = new Readable({ read() {} });
+          setImmediate(() => {
+            stream.push('event:start\ndata:{"start":"status"}\n\n');
+            stream.push('event:data\ndata:{"id":"call-1","result":{"chunk":1}}\n\n');
+            stream.push(null);
+          });
+          return stream;
+        })(),
+      });
+
+    const result = await client.callTool('tool-1', functionCall);
+    const streamEvents: Array<{ event: string; toolReturn: ToolReturn }> = [];
+    await client.streamCallTool('tool-1', functionCall, (event, toolReturn) => {
+      streamEvents.push({ event, toolReturn });
+    });
+
+    expect(result).toBeInstanceOf(ToolReturn);
+    expect(result.result).toEqual({ ok: true });
+    expect(streamEvents[1].event).toBe('data');
+    expect(streamEvents[1].toolReturn.result).toEqual({ chunk: 1 });
+  });
+
+  it('stops, deletes, and renames tools', async () => {
+    mockAxiosInstance.post
+      .mockResolvedValueOnce({ data: { id: 'tool-1' } })
+      .mockResolvedValueOnce({
         data: {
-          id: 'daemon-12345',
-          error: null
-        }
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await client.register(registerInfo);
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo.toJson());
-      expect(result).toBeInstanceOf(RegisterResult);
-      expect(result.id).toBe('daemon-12345');
-      expect(result.error).toBeNull();
-    });
-
-    it('should handle registration with error response', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      const mockResponse = {
-        data: {
-          id: '-1',
-          error: 'Registration failed: Port already in use'
-        }
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await client.register(registerInfo);
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('Registration failed: Port already in use');
-    });
-
-    it('should handle network errors', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      const networkError = new Error('Network Error');
-      mockAxiosInstance.post.mockRejectedValue(networkError);
-
-      const result = await client.register(registerInfo);
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('Network Error');
-    });
-
-    it('should handle axios errors with custom message', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      const axiosError: any = new Error('Connection refused');
-      axiosError.isAxiosError = true;
-      axiosError.response = { status: 500, data: { message: 'Server error' } };
-      mockAxiosInstance.post.mockRejectedValue(axiosError);
-
-      const result = await client.register(registerInfo);
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('Connection refused');
-    });
-
-    it('should handle unknown errors', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      mockAxiosInstance.post.mockRejectedValue({});
-
-      const result = await client.register(registerInfo);
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('An unknown error occurred');
-    });
-
-    it('should handle registration without API keys', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      const mockResponse = {
-        data: {
-          id: 'daemon-no-keys',
-          error: null
-        }
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await client.register(registerInfo);
-
-      expect(result.id).toBe('daemon-no-keys');
-      expect(result.error).toBeNull();
-    });
-
-    it('should handle registration with multiple API keys', async () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234,
-        ['key1', 'key2', 'key3']
-      );
-
-      const mockResponse = {
-        data: {
-          id: 'daemon-multi-keys',
-          error: null
-        }
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await client.register(registerInfo);
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/register', registerInfo.toJson());
-      expect(result.id).toBe('daemon-multi-keys');
-    });
-  });
-
-  describe('integration scenarios', () => {
-    it('should work with different daemon ports', async () => {
-      const customClient = new DaemonClient(8000);
-      const registerInfo = new RegisterInfo(
-        '/custom/tool.js',
-        'localhost',
-        9000,
-        '/custom',
-        5678
-      );
-
-      const mockResponse = {
-        data: { id: 'custom-daemon', error: null }
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await customClient.register(registerInfo);
-
-      expect(mockedAxios.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          baseURL: 'http://localhost:8000/opentool-daemon'
-        })
-      );
-      expect(result.id).toBe('custom-daemon');
-    });
-
-    it('should handle timeout scenarios', async () => {
-      // Create a new client to avoid mock interference
-      const timeoutClient = new DaemonClient();
-      
-      const registerInfo = new RegisterInfo(
-        '/timeout/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      const timeoutError: any = new Error('timeout of 5000ms exceeded');
-      timeoutError.code = 'ECONNABORTED';
-      timeoutError.isAxiosError = true;
-      mockAxiosInstance.post.mockRejectedValue(timeoutError);
-
-      const result = await timeoutClient.register(registerInfo);
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('timeout of 5000ms exceeded');
-    });
-  });
-});
-
-describe('RegisterInfo', () => {
-  describe('constructor', () => {
-    it('should create RegisterInfo with required fields', () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234
-      );
-
-      expect(registerInfo.file).toBe('/path/to/tool.js');
-      expect(registerInfo.host).toBe('localhost');
-      expect(registerInfo.port).toBe(9627);
-      expect(registerInfo.prefix).toBe('/opentool');
-      expect(registerInfo.pid).toBe(1234);
-      expect(registerInfo.apiKeys).toBeUndefined();
-    });
-
-    it('should create RegisterInfo with API keys', () => {
-      const apiKeys = ['key1', 'key2'];
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234,
-        apiKeys
-      );
-
-      expect(registerInfo.apiKeys).toBe(apiKeys);
-      expect(registerInfo.apiKeys).toEqual(['key1', 'key2']);
-    });
-
-    it('should handle empty API keys array', () => {
-      const registerInfo = new RegisterInfo(
-        '/path/to/tool.js',
-        'localhost',
-        9627,
-        '/opentool',
-        1234,
-        []
-      );
-
-      expect(registerInfo.apiKeys).toEqual([]);
-    });
-
-    it('should handle different file paths', () => {
-      const testCases = [
-        '/absolute/path/tool.js',
-        './relative/path/tool.js',
-        'C:\\Windows\\path\\tool.js',
-        'tool.js'
-      ];
-
-      testCases.forEach(filePath => {
-        const registerInfo = new RegisterInfo(
-          filePath,
-          'localhost',
-          9627,
-          '/opentool',
-          1234
-        );
-
-        expect(registerInfo.file).toBe(filePath);
+          id: 'tool-1',
+          alias: 'beta',
+          host: '127.0.0.1',
+          port: 17001,
+          status: 'RUNNING',
+        },
       });
-    });
+    mockAxiosInstance.delete.mockResolvedValue({ data: { id: 'tool-1' } });
 
-    it('should handle different hosts', () => {
-      const testCases = [
-        'localhost',
-        '127.0.0.1',
-        '192.168.1.100',
-        'api.example.com'
-      ];
+    const stopped = await client.stopTool('tool-1');
+    const deleted = await client.deleteTool('tool-1');
+    const renamed = await client.setAliasTool('tool-1', 'beta');
 
-      testCases.forEach(host => {
-        const registerInfo = new RegisterInfo(
-          '/tool.js',
-          host,
-          9627,
-          '/opentool',
-          1234
-        );
-
-        expect(registerInfo.host).toBe(host);
-      });
-    });
-
-    it('should handle different ports', () => {
-      const testCases = [80, 443, 3000, 8080, 9627];
-
-      testCases.forEach(port => {
-        const registerInfo = new RegisterInfo(
-          '/tool.js',
-          'localhost',
-          port,
-          '/opentool',
-          1234
-        );
-
-        expect(registerInfo.port).toBe(port);
-      });
-    });
-  });
-});
-
-describe('RegisterResult', () => {
-  describe('constructor', () => {
-    it('should create RegisterResult with success', () => {
-      const result = new RegisterResult('success-id-123');
-
-      expect(result.id).toBe('success-id-123');
-      expect(result.error).toBeUndefined();
-    });
-
-    it('should create RegisterResult with error', () => {
-      const result = new RegisterResult('-1', 'Registration failed');
-
-      expect(result.id).toBe('-1');
-      expect(result.error).toBe('Registration failed');
-    });
-
-    it('should create RegisterResult with null error', () => {
-      const result = new RegisterResult('success-id', null as any);
-
-      expect(result.id).toBe('success-id');
-      expect(result.error).toBeNull();
-    });
-
-    it('should handle empty error string', () => {
-      const result = new RegisterResult('id-with-empty-error', '');
-
-      expect(result.id).toBe('id-with-empty-error');
-      expect(result.error).toBe('');
-    });
-
-    it('should handle long error messages', () => {
-      const longError = 'This is a very long error message that describes in detail what went wrong during the registration process. It includes technical details and suggestions for resolution.';
-      const result = new RegisterResult('-1', longError);
-
-      expect(result.error).toBe(longError);
-    });
-  });
-
-  describe('success detection', () => {
-    it('should indicate success when no error', () => {
-      const successResult = new RegisterResult('success-123');
-
-      expect(successResult.error).toBeUndefined();
-      expect(!successResult.error).toBe(true);
-    });
-
-    it('should indicate failure when error present', () => {
-      const failureResult = new RegisterResult('-1', 'Failed to register');
-
-      expect(failureResult.error).toBeDefined();
-      expect(!!failureResult.error).toBe(true);
-    });
+    expect(stopped).toBeInstanceOf(ToolIdDto);
+    expect(deleted).toBeInstanceOf(ToolIdDto);
+    expect(renamed.alias).toBe('beta');
   });
 });

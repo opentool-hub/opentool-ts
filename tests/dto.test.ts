@@ -120,14 +120,14 @@ describe('JsonRPCHttpRequestBody', () => {
   describe('fromJson', () => {
     it('should create request from JSON with required fields', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'get_user',
         id: 'req-123'
       };
 
       const request = JsonRPCHttpRequestBody.fromJson(json);
 
-      expect(request.jsonrpc).toBe('2.0.0');
+      expect(request.jsonrpc).toBe(JSONRPC_VERSION);
       expect(request.method).toBe('get_user');
       expect(request.id).toBe('req-123');
       expect(request.params).toBeUndefined();
@@ -135,7 +135,7 @@ describe('JsonRPCHttpRequestBody', () => {
 
     it('should create request from JSON with all fields', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'create_user',
         params: { name: 'John', age: 30 },
         id: 'req-456'
@@ -143,7 +143,7 @@ describe('JsonRPCHttpRequestBody', () => {
 
       const request = JsonRPCHttpRequestBody.fromJson(json);
 
-      expect(request.jsonrpc).toBe('2.0.0');
+      expect(request.jsonrpc).toBe(JSONRPC_VERSION);
       expect(request.method).toBe('create_user');
       expect(request.params).toEqual({ name: 'John', age: 30 });
       expect(request.id).toBe('req-456');
@@ -151,7 +151,7 @@ describe('JsonRPCHttpRequestBody', () => {
 
     it('should handle complex params object', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'process_data',
         params: {
           data: [1, 2, 3],
@@ -336,14 +336,14 @@ describe('JsonRPCHttpResponseBody', () => {
   describe('fromJson', () => {
     it('should create response from JSON without error', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { data: 'test', count: 42 },
         id: 'response-123'
       };
 
       const response = JsonRPCHttpResponseBody.fromJson(json);
 
-      expect(response.jsonrpc).toBe('2.0.0');
+      expect(response.jsonrpc).toBe(JSONRPC_VERSION);
       expect(response.result).toEqual({ data: 'test', count: 42 });
       expect(response.id).toBe('response-123');
       expect(response.error).toBeUndefined();
@@ -351,7 +351,7 @@ describe('JsonRPCHttpResponseBody', () => {
 
     it('should create response from JSON with error', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: -32601,
@@ -371,7 +371,7 @@ describe('JsonRPCHttpResponseBody', () => {
 
     it('should handle complex result object', () => {
       const json = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {
           users: [
             { id: 1, name: 'Alice' },
@@ -445,7 +445,7 @@ describe('JsonRPCHttpResponseBody', () => {
   describe('roundtrip serialization', () => {
     it('should maintain data integrity for success response', () => {
       const originalJson = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {
           processed: true,
           items: [
@@ -472,7 +472,7 @@ describe('JsonRPCHttpResponseBody', () => {
 
     it('should maintain data integrity for error response', () => {
       const originalJson = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: null,
         error: {
           code: -32603,

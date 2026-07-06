@@ -40,7 +40,9 @@ export class OpenToolClient extends Client {
     this.apiKey = options?.apiKey;
 
     const protocol = this.isSSL ? 'https' : 'http';
-    const baseURL = options?.host || `${protocol}://${this.host}:${this.port}${this.prefix}`;
+    const baseURL = /^https?:\/\//i.test(this.host)
+      ? this.host
+      : `${protocol}://${this.host}:${this.port}${this.prefix}`;
 
     const axiosConfig: any = { baseURL };
     if (this.apiKey && this.apiKey.length > 0) {
@@ -115,7 +117,7 @@ export class OpenToolClient extends Client {
             const eventRegex = /event:(.*?)\ndata:(.*?)\n\n/g;
             let match;
             while ((match = eventRegex.exec(sseString)) !== null) {
-                const event = match[1];
+                const event = match[1].trim().toLowerCase();
                 const data = JSON.parse(match[2]);
 
                 if(event === EventType.START) {

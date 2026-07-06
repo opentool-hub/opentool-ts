@@ -9,12 +9,12 @@ export { Return } from './models/return';
 export { Schema, SchemaType, SchemasSingleton } from './models/schema';
 
 // DTOs
-export { 
-  VersionDto, 
+export {
+  VersionDto,
   StatusInfo,
   StatusType,
-  JsonRPCHttpRequestBody, 
-  JsonRPCHttpResponseBody, 
+  JsonRPCHttpRequestBody,
+  JsonRPCHttpResponseBody,
   JsonRPCHttpResponseBodyError,
   JSONRPC_VERSION,
   DEFAULT_PORT,
@@ -33,7 +33,7 @@ export { FunctionCall, ToolReturn } from './llm/model';
 
 // Client
 export { Client, OpenToolClient } from './client/opentool-client';
-export { 
+export {
   ResponseNullException,
   ErrorNullException,
   OpenToolServerUnauthorizedException,
@@ -53,7 +53,7 @@ export { CliTool } from './server/cli-tool';
 // Tool
 export { Tool } from './tool/tool';
 export { EventType } from './tool/model';
-export { 
+export {
   FunctionNotSupportedException,
   InvalidArgumentsException,
   ToolBreakException,
@@ -65,5 +65,21 @@ export { OpenToolJsonLoader } from './utils/json-loader';
 export { uniqueId, testUniqueId } from './utils/unique-id-generator';
 
 // Daemon
-export { DaemonClient, DAEMON_DEFAULT_PORT, DAEMON_DEFAULT_PREFIX } from './daemon/client';
-export { RegisterInfo, RegisterResult } from './daemon/dto';
+export {
+  DaemonClient,
+  DAEMON_API_KEY_HEADER,
+  DAEMON_DEFAULT_PORT,
+  DAEMON_DEFAULT_PREFIX,
+} from './daemon/client';
+export {
+  CommandResultDto,
+  DaemonVersionDto,
+  EventMessageDto,
+  OpenToolServerDto,
+  ToolDto,
+  ToolIdDto,
+  ToolLifecycleEventDto,
+  ToolLifecycleEventType,
+  ToolServerDto,
+  ToolWithApiKeyDto,
+} from './daemon/dto';

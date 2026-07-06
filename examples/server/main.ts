@@ -42,7 +42,7 @@ async function main(): Promise<void> {
   const server: Server = new OpenToolServer(tool, '0.0.1', {
     cliArguments
   });
-  
+
   await server.start();
 }
 

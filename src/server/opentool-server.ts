@@ -14,8 +14,6 @@ import {
   DEFAULT_TOOL_PORT,
   DEFAULT_TOOL_TAG
 } from '../dto';
-import { DaemonClient } from '../daemon/client';
-import { RegisterInfo, RegisterResult } from '../daemon/dto';
 import { CliArguments } from './cli-arguments';
 import { CliTool } from './cli-tool';
 
@@ -43,12 +41,12 @@ export class OpenToolServer extends Server {
   private cliArguments?: CliArguments;
 
   constructor(
-    tool: Tool, 
-    version?: string, 
+    tool: Tool,
+    version?: string,
     options?: { ip?: string; port?: number; apiKeys?: string[]; cliArguments?: CliArguments }
   ) {
     super(tool, version ?? DEFAULT_TOOL_TAG);
-    
+
     if (options?.ip && options.ip.length > 0) this.ip = options.ip;
     if (options?.port && options.port > 0) this.port = options.port;
     if (options?.apiKeys && options.apiKeys.length > 0) this.apiKeys = options.apiKeys;
@@ -60,7 +58,7 @@ export class OpenToolServer extends Server {
 
   private setupMiddleware(): void {
     this.app.use(express.json());
-    
+
     if (this.apiKeys.length > 0) {
       this.app.use(this.prefix, checkAuthorization(this.apiKeys));
     }
@@ -106,31 +104,6 @@ export class OpenToolServer extends Server {
     return new Promise(async (resolve, reject) => {
       this.server = this.app.listen(this.port, this.ip, async () => {
         console.log(`Start Server: http://${this.ip}:${this.port}${this.prefix}`);
-        
-        // Register with daemon
-        const daemonClient = new DaemonClient();
-        const registerInfo = new RegisterInfo(
-          require.main?.filename || process.argv[1] || '',
-          this.ip,
-          this.port,
-          this.prefix,
-          process.pid,
-          this.apiKeys.length > 0 ? this.apiKeys : undefined
-        );
-        
-        try {
-          const result: RegisterResult = await daemonClient.register(registerInfo);
-          if (result.error) {
-            console.log(`WARNING: Register to daemon failed. (${result.error})`);
-            console.log("Tool Running in SOLO mode.");
-          } else {
-            this.controller.setServerId(result.id);
-            console.log(`Register to daemon successfully, id: ${result.id}, pid: ${process.pid}`);
-          }
-        } catch (error) {
-          console.log("WARNING: Could not connect to daemon. Tool Running in SOLO mode.");
-        }
-        
         resolve();
       });
 

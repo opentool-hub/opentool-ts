@@ -8,16 +8,11 @@ export class Controller {
   private tool: Tool;
   private version: string;
   private onStop: () => Promise<void>;
-  private serverId?: string;
 
   constructor(tool: Tool, version: string, onStop: () => Promise<void>) {
     this.tool = tool;
     this.version = version;
     this.onStop = onStop;
-  }
-
-  setServerId(serverId: string) {
-    this.serverId = serverId;
   }
 
   async getVersion(req: Request, res: Response): Promise<void> {
@@ -99,7 +94,7 @@ export class Controller {
   async stop(req: Request, res: Response): Promise<void> {
     try {
         await this.tool.dispose();
-        const statusInfo = new StatusInfo(StatusType.STOPPED, this.serverId ?? "NULL");
+        const statusInfo = new StatusInfo(StatusType.STOPPED, 'NULL');
         res.json(statusInfo.toJson());
         this.onStop();
     } catch (error) {

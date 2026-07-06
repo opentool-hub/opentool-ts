@@ -5,6 +5,7 @@ import { OpenTool } from '../../src/models/opentool';
 import { Info } from '../../src/models/info';
 import { FunctionModel } from '../../src/models/function-model';
 import { JsonParserException } from '../../src/tool/exception';
+import { JSONRPC_VERSION } from '../../src/dto';
 
 // Mock Tool class
 class MockTool extends Tool {
@@ -132,7 +133,7 @@ describe('Controller', () => {
   describe('call', () => {
     it('should handle successful tool call', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'test_function',
         params: { input: 'test' },
         id: 'call-123'
@@ -146,7 +147,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { output: 'success' },
         id: 'call-123'
       });
@@ -154,7 +155,7 @@ describe('Controller', () => {
 
     it('should handle tool call without parameters', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'no_params_function',
         id: 'call-456'
       };
@@ -167,7 +168,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { count: 42 },
         id: 'call-456'
       });
@@ -181,7 +182,7 @@ describe('Controller', () => {
       };
 
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'complex_function',
         params: complexParams,
         id: 'call-complex'
@@ -195,7 +196,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { processed: true },
         id: 'call-complex'
       });
@@ -203,7 +204,7 @@ describe('Controller', () => {
 
     it('should handle tool error with Error object', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'failing_function',
         params: { test: 'data' },
         id: 'call-error'
@@ -217,7 +218,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 500,
@@ -229,7 +230,7 @@ describe('Controller', () => {
 
     it('should handle tool error with string error', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'failing_function',
         id: 'call-string-error'
       };
@@ -243,7 +244,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 500,
@@ -266,7 +267,7 @@ describe('Controller', () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 400,
@@ -285,7 +286,7 @@ describe('Controller', () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 400,
@@ -297,7 +298,7 @@ describe('Controller', () => {
 
     it('should preserve request ID in error responses', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'test_function',
         id: 'preserve-id-test'
       };
@@ -330,7 +331,7 @@ describe('Controller', () => {
         mockTool.setMockResponse(testCase.method, testCase.result);
 
         const requestBody = {
-          jsonrpc: '2.0.0',
+          jsonrpc: JSONRPC_VERSION,
           method: testCase.method,
           id: testCase.id
         };
@@ -341,7 +342,7 @@ describe('Controller', () => {
         await controller.call(req as Request, res as Response);
 
         expect(res.json).toHaveBeenCalledWith({
-          jsonrpc: '2.0.0',
+          jsonrpc: JSONRPC_VERSION,
           result: testCase.result,
           id: testCase.id
         });
@@ -490,7 +491,7 @@ describe('Controller', () => {
   describe('error handling edge cases', () => {
     it('should handle undefined error in tool call', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'undefined_error_function',
         id: 'undefined-error'
       };
@@ -503,7 +504,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 500,
@@ -515,7 +516,7 @@ describe('Controller', () => {
 
     it('should handle object error in tool call', async () => {
       const requestBody = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'object_error_function',
         id: 'object-error'
       };
@@ -529,7 +530,7 @@ describe('Controller', () => {
       await controller.call(req as Request, res as Response);
 
       expect(res.json).toHaveBeenCalledWith({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: 500,

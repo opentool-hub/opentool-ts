@@ -2,7 +2,7 @@ import {
   CLI_ARGUMENT_APIKEYS,
   CLI_ARGUMENT_HOST,
   CLI_ARGUMENT_PORT,
-  CLI_ARGUMENT_TAG
+  CLI_ARGUMENT_TAG,
 } from '../../src/dto';
 import { CliArguments } from '../../src/server/cli-arguments';
 
@@ -10,11 +10,10 @@ describe('CliArguments', () => {
   it('should parse built-in server options', () => {
     const cliArguments = new CliArguments([
       `--${CLI_ARGUMENT_TAG}`,
-      '2.0.0',
+      '1.0.0',
       `--${CLI_ARGUMENT_HOST}`,
       '127.0.0.1',
-      `--${CLI_ARGUMENT_PORT}`,
-      '18080',
+      `--${CLI_ARGUMENT_PORT}=17002`,
       `--${CLI_ARGUMENT_APIKEYS}`,
       'key-1',
       `--${CLI_ARGUMENT_APIKEYS}`,
@@ -24,10 +23,10 @@ describe('CliArguments', () => {
     const parsed = cliArguments.parse();
 
     expect(parsed).toEqual({
-      [CLI_ARGUMENT_TAG]: '2.0.0',
+      [CLI_ARGUMENT_TAG]: '1.0.0',
       [CLI_ARGUMENT_HOST]: '127.0.0.1',
-      [CLI_ARGUMENT_PORT]: '18080',
-      [CLI_ARGUMENT_APIKEYS]: ['key-1', 'key-2']
+      [CLI_ARGUMENT_PORT]: '17002',
+      [CLI_ARGUMENT_APIKEYS]: ['key-1', 'key-2'],
     });
   });
 
@@ -35,19 +34,19 @@ describe('CliArguments', () => {
     const cliArguments = new CliArguments([
       '--mode',
       'demo',
-      '--seed',
-      'foo',
-      '--seed',
-      'bar'
+      '--values',
+      'foo,bar',
+      '--values',
+      'baz'
     ])
       .addCustomOption('mode')
-      .addCustomMultiOption('seed');
+      .addCustomMultiOption('values');
 
     const parsed = cliArguments.parse();
 
     expect(parsed).toEqual({
       mode: 'demo',
-      seed: ['foo', 'bar']
+      values: ['foo', 'bar', 'baz']
     });
   });
 
@@ -59,7 +58,7 @@ describe('CliArguments', () => {
       'foo'
     ])
       .addCustomOption('mode', { aliases: ['m'] })
-      .addCustomMultiOption('seed', { aliases: ['s'] });
+      .addCustomMultiOption('seed', { aliases: ['s'], splitCommas: false });
 
     const parsed = cliArguments.parse();
 
@@ -74,15 +73,18 @@ describe('CliArguments', () => {
       '--unknown',
       'value',
       '--mode',
-      '--seed'
+      '--seed',
+      `--${CLI_ARGUMENT_PORT}`,
+      '17003'
     ])
       .addCustomOption('mode')
-      .addCustomMultiOption('seed');
+      .addCustomMultiOption('seed', { splitCommas: false });
 
     const parsed = cliArguments.parse();
 
     expect(parsed).toEqual({
-      seed: []
+      seed: [],
+      [CLI_ARGUMENT_PORT]: '17003'
     });
   });
 });

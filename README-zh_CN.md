@@ -65,6 +65,13 @@ const server = new OpenToolServer(tool, '0.0.1', {
 await server.start();
 ```
 
+服务端也支持通过 `CliArguments` 覆盖启动参数：
+
+```typescript
+const cliArguments = new CliArguments(process.argv.slice(2));
+const server = new OpenToolServer(tool, "0.0.1", { cliArguments });
+```
+
 ### 客户端示例
 
 ```typescript
@@ -95,7 +102,8 @@ try {
 
 ## 配置说明
 
-- 默认端口：`9627`
+- 默认端口：`17001`
+- 内置 CLI 参数：`--opentoolServerTag`、`--opentoolServerHost`、`--opentoolServerPort`、可重复的 `--opentoolServerApiKeys`
 - 客户端和服务端都支持自定义端口
 - 工具需要实现 `call`，也可选实现 `init`、`streamCall`、`load`、`dispose`
 - `CliTool` 可先在 `initArgs` 中处理解析后的 CLI 参数，再在 `init` 中拿到最终参数

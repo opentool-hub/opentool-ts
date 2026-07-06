@@ -48,7 +48,7 @@ describe('OpenToolServer CLI integration', () => {
       'foo',
       '--seed',
       'bar'
-    ]).addCustomMultiOption('seed');
+    ]).addCustomMultiOption('seed', { splitCommas: false });
 
     const server = new OpenToolServer(tool, '1.0.0', { cliArguments });
 

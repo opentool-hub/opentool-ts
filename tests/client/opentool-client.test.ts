@@ -1,13 +1,13 @@
 import axios from 'axios';
 import { OpenToolClient, Client } from '../../src/client/opentool-client';
-import { 
+import {
   OpenToolServerUnauthorizedException,
   OpenToolServerNoAccessException, 
   OpenToolServerCallException,
   CallStoppedException
 } from '../../src/client/exception';
 import { FunctionCall, ToolReturn } from '../../src/llm/model';
-import { VersionDto } from '../../src/dto';
+import { VersionDto, DEFAULT_PORT, JSONRPC_VERSION } from '../../src/dto';
 import { mockAxiosResponse, mockAxiosError } from '../helpers/test-utils';
 import { Readable } from 'stream';
 
@@ -48,7 +48,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient();
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool'
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`
       });
     });
 
@@ -56,7 +56,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ isSSL: true });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'https://localhost:9627/opentool'
+        baseURL: `https://localhost:${DEFAULT_PORT}/opentool`
       });
     });
 
@@ -67,7 +67,7 @@ describe('OpenToolClient', () => {
       });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'api.example.com'
+        baseURL: 'http://api.example.com:8080/opentool'
       });
     });
 
@@ -76,7 +76,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ apiKey });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool',
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`,
         headers: {
           'Authorization': 'Bearer test-api-key-123'
         }
@@ -92,7 +92,7 @@ describe('OpenToolClient', () => {
       });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'secure.example.com',
+        baseURL: 'https://secure.example.com:443/opentool',
         headers: {
           'Authorization': 'Bearer secure-key-456'
         }
@@ -103,7 +103,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ host: '' });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool'
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`
       });
     });
 
@@ -111,7 +111,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ port: 0 });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool'
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`
       });
 
       jest.clearAllMocks();
@@ -119,7 +119,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ port: -1 });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool'
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`
       });
     });
 
@@ -127,7 +127,7 @@ describe('OpenToolClient', () => {
       client = new OpenToolClient({ apiKey: '' });
 
       expect(mockedAxios.create).toHaveBeenCalledWith({
-        baseURL: 'http://localhost:9627/opentool'
+        baseURL: `http://localhost:${DEFAULT_PORT}/opentool`
       });
     });
 
@@ -197,7 +197,7 @@ describe('OpenToolClient', () => {
     it('should make successful function call', async () => {
       const functionCall = new FunctionCall('call-123', 'test_function', { input: 'test' });
       const mockResponse = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { output: 'success' },
         id: 'call-123'
       };
@@ -207,7 +207,7 @@ describe('OpenToolClient', () => {
       const result = await client.call(functionCall);
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/call', {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'test_function',
         params: { input: 'test' },
         id: 'call-123'
@@ -221,7 +221,7 @@ describe('OpenToolClient', () => {
     it('should handle function call without parameters', async () => {
       const functionCall = new FunctionCall('call-456', 'no_params_function', {});
       const mockResponse = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { count: 42 },
         id: 'call-456'
       };
@@ -231,7 +231,7 @@ describe('OpenToolClient', () => {
       const result = await client.call(functionCall);
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/call', {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'no_params_function',
         params: {},
         id: 'call-456'
@@ -256,7 +256,7 @@ describe('OpenToolClient', () => {
 
       const functionCall = new FunctionCall('call-complex', 'process_data', complexParams);
       const mockResponse = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { processed: true, items: [1, 2, 3] },
         id: 'call-complex'
       };
@@ -266,7 +266,7 @@ describe('OpenToolClient', () => {
       const result = await client.call(functionCall);
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/call', {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         method: 'process_data',
         params: complexParams,
         id: 'call-complex'
@@ -279,7 +279,7 @@ describe('OpenToolClient', () => {
     it('should throw OpenToolServerCallException on server error response', async () => {
       const functionCall = new FunctionCall('call-error', 'failing_function', {});
       const mockResponse = {
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
           code: -32602,
@@ -332,7 +332,7 @@ describe('OpenToolClient', () => {
       for (const testCase of testCases) {
         const functionCall = new FunctionCall(testCase.id, 'various_returns', {});
         const mockResponse = {
-          jsonrpc: '2.0.0',
+          jsonrpc: JSONRPC_VERSION,
           result: testCase.result,
           id: testCase.id
         };
@@ -518,7 +518,7 @@ describe('OpenToolClient', () => {
 
       // Mock call response
       mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
-        jsonrpc: '2.0.0',
+        jsonrpc: JSONRPC_VERSION,
         result: { echo: 'Hello World' },
         id: 'integration-test'
       }));
@@ -542,8 +542,7 @@ describe('OpenToolClient', () => {
           mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse({ version: '1.0.0' }));
 
           mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
-
-            jsonrpc: '2.0.0',
+            jsonrpc: JSONRPC_VERSION,
 
             result: { authenticated: true },
 
@@ -565,7 +564,7 @@ describe('OpenToolClient', () => {
 
           expect(mockedAxios.create).toHaveBeenCalledWith({
 
-            baseURL: 'test.example.com',
+            baseURL: 'http://test.example.com:8080/opentool',
 
             headers: {
 
@@ -605,7 +604,7 @@ describe('OpenToolClient', () => {
 
       process.nextTick(() => {
         mockStream.push('event:start\ndata:{"status":"started"}\n\n');
-        mockStream.push('event:data\ndata:{"jsonrpc":"2.0","result":{"chunk":1},"id":"stream-123"}\n\n');
+        mockStream.push(`event:data\ndata:{"jsonrpc":"${JSONRPC_VERSION}","result":{"chunk":1},"id":"stream-123"}\n\n`);
         mockStream.push(null);
       });
     });
@@ -653,7 +652,7 @@ describe('OpenToolClient', () => {
 
       process.nextTick(() => {
         const errorData = {
-          jsonrpc: '2.0',
+          jsonrpc: JSONRPC_VERSION,
           error: { code: -32000, message: 'Something went wrong on the server' },
           id: 'stream-error'
         };
