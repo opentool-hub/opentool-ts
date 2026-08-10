@@ -3,7 +3,9 @@
 [![NPM Version](https://img.shields.io/npm/v/opentool-ts)](https://www.npmjs.com/package/opentool-ts)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue)](https://www.typescriptlang.org/)
 
-A TypeScript implementation of the OpenTool SDK, providing both client and server capabilities for the OpenTool protocol.
+A TypeScript implementation of the OpenTool SDK, providing client and server capabilities for the OpenTool protocol.
+
+This package focuses on the OpenTool protocol and does not include an OpenTool daemon management client.
 
 ## Installation
 

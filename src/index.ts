@@ -63,23 +63,3 @@ export {
 // Utils
 export { OpenToolJsonLoader } from './utils/json-loader';
 export { uniqueId, testUniqueId } from './utils/unique-id-generator';
-
-// Daemon
-export {
-  DaemonClient,
-  DAEMON_API_KEY_HEADER,
-  DAEMON_DEFAULT_PORT,
-  DAEMON_DEFAULT_PREFIX,
-} from './daemon/client';
-export {
-  CommandResultDto,
-  DaemonVersionDto,
-  EventMessageDto,
-  OpenToolServerDto,
-  ToolDto,
-  ToolIdDto,
-  ToolLifecycleEventDto,
-  ToolLifecycleEventType,
-  ToolServerDto,
-  ToolWithApiKeyDto,
-} from './daemon/dto';

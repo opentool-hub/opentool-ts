@@ -1,6 +1,6 @@
 {
   "name": "opentool-ts",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "OpenTool client and server SDK for TypeScript, providing a JSON Spec Parser.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -28,10 +28,6 @@
     "./opentool-llm": {
       "types": "./dist/opentool-llm.d.ts",
       "default": "./dist/opentool-llm.js"
-    },
-    "./opentool-daemon": {
-      "types": "./dist/opentool-daemon.d.ts",
-      "default": "./dist/opentool-daemon.js"
     }
   },
   "scripts": {

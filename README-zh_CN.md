@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-OpenTool 的 TypeScript SDK，可用于托管或调用兼容 OpenTool 的 Agent，包含 HTTP/JSON-RPC 客户端、服务端运行时和 JSON 规范加载器。
+OpenTool 的 TypeScript SDK，可用于托管或调用兼容 OpenTool 的 Agent，包含 HTTP/JSON-RPC 客户端、服务端运行时和 JSON 规范加载器。本包专注于 OpenTool 协议，不包含 OpenTool daemon 管理客户端。
 
 ## 库入口
 
