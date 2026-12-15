@@ -43,8 +43,8 @@ describe('Schema', () => {
       expect(schema.description).toBe('Test description');
       expect(schema.properties).toBe(properties);
       expect(schema.items).toBe(itemSchema);
-      expect(schema.enum_).toBe(enumValues);
-      expect(schema.required).toBe(required);
+      expect(schema.enum_).toEqual(enumValues);
+      expect(schema.required).toEqual(required);
     });
   });
 
@@ -151,6 +151,7 @@ describe('Schema', () => {
 
       const json = schema.toJson();
 
+      if (typeof json === 'boolean') throw new Error('Expected an object');
       expect(json.type).toBe('object');
       expect(json.properties.name.type).toBe('string');
       expect(json.properties.age.type).toBe('integer');
@@ -233,22 +234,11 @@ describe('Schema', () => {
       }).not.toThrow();
     });
 
-    it('should throw error for invalid string enum values', () => {
-      expect(() => {
-        Schema.fromJson({
-          type: 'string',
-          enum: ['valid', 123]
-        });
-      }).toThrow('Enum value at index 1 ("123") does not match schema type "string"');
-    });
-
-    it('should throw error for invalid integer enum values', () => {
-      expect(() => {
-        Schema.fromJson({
-          type: 'integer',
-          enum: [1, 2.5]
-        });
-      }).toThrow('Enum value at index 1 ("2.5") does not match schema type "integer"');
+    it('applies type and enum constraints together at validation time', () => {
+      const value = Schema.fromJson({ type: 'string', enum: ['valid', 123] });
+      expect(value.isValid(123)).toBe(false);
+      expect(value.isValid('valid')).toBe(true);
+      expect(Schema.fromJson({type: 'integer', enum: [1, 2.5]}).isValid(2.5)).toBe(false);
     });
 
     it('should allow null values in enum', () => {
@@ -322,7 +312,7 @@ describe('SchemasSingleton', () => {
       expect(instance['Item'].type).toBe('object');
     });
 
-    it('should skip schemas with $ref', () => {
+    it('should retain schemas with $ref', () => {
       const schemasJson = {
         'User': {
           type: 'object',
@@ -339,7 +329,7 @@ describe('SchemasSingleton', () => {
 
       const instance = SchemasSingleton.getInstance();
       expect(instance['User']).toBeDefined();
-      expect(instance['RefSchema']).toBeUndefined();
+      expect(instance['RefSchema'].toJson()).toEqual({ $ref: '#/schemas/User' });
     });
   });
 

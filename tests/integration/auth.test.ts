@@ -96,9 +96,7 @@ describe('Authentication Integration Tests', () => {
       // Version should fail
       await expect(client.version()).rejects.toThrow(OpenToolServerUnauthorizedException);
 
-      // Load should return null on authentication failure
-      const loadResult = await client.load();
-      expect(loadResult).toBeNull();
+      await expect(client.load()).rejects.toThrow(OpenToolServerUnauthorizedException);
 
       // Call should fail
       const call = new FunctionCall('no-auth-1', 'secure_function', {});
@@ -113,8 +111,7 @@ describe('Authentication Integration Tests', () => {
 
       await expect(client.version()).rejects.toThrow(OpenToolServerUnauthorizedException);
       
-      const loadResult = await client.load();
-      expect(loadResult).toBeNull();
+      await expect(client.load()).rejects.toThrow(OpenToolServerUnauthorizedException);
 
       const call = new FunctionCall('invalid-auth-1', 'secure_function', {});
       await expect(client.call(call)).rejects.toThrow(OpenToolServerUnauthorizedException);
@@ -243,9 +240,7 @@ describe('Authentication Integration Tests', () => {
       }
       expect(callError).toBeInstanceOf(OpenToolServerUnauthorizedException);
 
-      // Test load endpoint - should return null for auth failures
-      const loadResult = await invalidClient.load();
-      expect(loadResult).toBeNull();
+      await expect(invalidClient.load()).rejects.toThrow(OpenToolServerUnauthorizedException);
     });
 
     it('should maintain server stability after authentication failures', async () => {

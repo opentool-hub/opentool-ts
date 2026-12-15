@@ -56,7 +56,6 @@ export class MockTool extends CliTool {
       this.mockUtil.sequentiallyRead((data: string) => {
         sendEvent(EventType.DATA, { "data": data });
       });
-      sendEvent(EventType.DONE, {});
     } else {
       sendEvent(EventType.ERROR, new FunctionNotSupportedException(name).toJson());
     }
@@ -67,12 +66,6 @@ export class MockTool extends CliTool {
     const fileName = "mock-tool.json";
     const jsonPath = path.join(folder, fileName);
     
-    try {
-      const openTool = await new OpenToolJsonLoader().loadFromFile(jsonPath);
-      return openTool;
-    } catch (error) {
-      console.error('Error loading OpenTool JSON:', error);
-      return null;
-    }
+    return new OpenToolJsonLoader().loadFromFile(jsonPath);
   }
 }

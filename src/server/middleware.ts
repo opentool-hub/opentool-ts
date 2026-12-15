@@ -14,7 +14,7 @@ export function checkAuthorization(apiKeys: string[]) {
     // 处理header可能是数组的情况
     const authHeader = Array.isArray(authHeaderRaw) ? authHeaderRaw[0] : authHeaderRaw;
     
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
     
     // 拒绝空字符串token，即使它在apiKeys数组中
     if (!token || !apiKeys.includes(token)) {

@@ -22,6 +22,7 @@ export {
   JsonRPCHttpResponseBody,
   JsonRPCHttpResponseBodyError,
   JSONRPC_VERSION,
+  OPENTOOL_VERSION,
   DEFAULT_PORT,
   DEFAULT_PREFIX,
   DEFAULT_TOOL_TAG,

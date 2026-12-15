@@ -164,10 +164,10 @@ describe('OpenToolClient', () => {
       await expect(client.version()).rejects.toThrow(OpenToolServerUnauthorizedException);
     });
 
-    it('should throw OpenToolServerNoAccessException on other axios errors', async () => {
+    it('should throw OpenToolServerCallException on HTTP errors', async () => {
       mockAxiosInstance.get.mockRejectedValue(mockAxiosError(500, 'Server Error'));
 
-      await expect(client.version()).rejects.toThrow(OpenToolServerNoAccessException);
+      await expect(client.version()).rejects.toThrow(OpenToolServerCallException);
     });
 
     it('should throw OpenToolServerNoAccessException on non-axios errors', async () => {
@@ -302,12 +302,12 @@ describe('OpenToolClient', () => {
       await expect(client.call(functionCall)).rejects.toThrow(OpenToolServerUnauthorizedException);
     });
 
-    it('should throw OpenToolServerNoAccessException on other axios errors', async () => {
+    it('should throw OpenToolServerCallException on HTTP errors', async () => {
       const functionCall = new FunctionCall('call-failed', 'unreachable_function', {});
       
       mockAxiosInstance.post.mockRejectedValue(mockAxiosError(500, 'Server Error'));
 
-      await expect(client.call(functionCall)).rejects.toThrow(OpenToolServerNoAccessException);
+      await expect(client.call(functionCall)).rejects.toThrow(OpenToolServerCallException);
     });
 
     it('should preserve existing OpenToolServerCallException', async () => {
@@ -320,7 +320,7 @@ describe('OpenToolClient', () => {
       await expect(client.call(functionCall)).rejects.toThrow('Custom error message');
     });
 
-    it('should handle different result types', async () => {
+    it('rejects non-object results like the Dart client', async () => {
       const testCases = [
         { result: 'string result', id: 'string-test' },
         { result: 42, id: 'number-test' },
@@ -339,9 +339,15 @@ describe('OpenToolClient', () => {
 
         mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse(mockResponse));
 
-        const result = await client.call(functionCall);
-        expect(result.result).toEqual(testCase.result);
+        await expect(client.call(functionCall)).rejects.toThrow('Expected an object result');
       }
+    });
+
+    it('rejects a response that belongs to another call', async () => {
+      mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
+        jsonrpc: JSONRPC_VERSION, result: {}, id: 'other'
+      }));
+      await expect(client.call(new FunctionCall('request', 'count', {}))).rejects.toThrow('unexpected request ID');
     });
   });
 
@@ -377,28 +383,22 @@ describe('OpenToolClient', () => {
       expect(result?.functions).toHaveLength(1);
     });
 
-    it('should return null on non-200 status', async () => {
-      mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse({}, 404));
-
-      const result = await client.load();
-
-      expect(result).toBeNull();
+    it('returns null only for an explicit HTTP 404 TOOL_NOT_FOUND', async () => {
+      const missing = mockAxiosError(404);
+      missing.response.data = { code: 'TOOL_NOT_FOUND' };
+      mockAxiosInstance.get.mockRejectedValueOnce(missing).mockRejectedValueOnce(mockAxiosError(404));
+      expect(await client.load()).toBeNull();
+      await expect(client.load()).rejects.toThrow(OpenToolServerCallException);
     });
 
-    it('should return null on error', async () => {
+    it('propagates network failures', async () => {
       mockAxiosInstance.get.mockRejectedValue(new Error('Network error'));
-
-      const result = await client.load();
-
-      expect(result).toBeNull();
+      await expect(client.load()).rejects.toThrow(OpenToolServerNoAccessException);
     });
 
-    it('should return null on axios error', async () => {
+    it('propagates server errors', async () => {
       mockAxiosInstance.get.mockRejectedValue(mockAxiosError(500, 'Server Error'));
-
-      const result = await client.load();
-
-      expect(result).toBeNull();
+      await expect(client.load()).rejects.toThrow('HTTP 500');
     });
 
     it('should load complex OpenTool with schemas', async () => {
@@ -483,12 +483,7 @@ describe('OpenToolClient', () => {
 
       mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse(mockMalformedData, 200));
 
-      // Should either return null or throw an error, but shouldn't crash
-      await expect(async () => {
-        const result = await client.load();
-        // If it doesn't throw, result could be null or a valid OpenTool
-        expect(result === null || result !== undefined).toBe(true);
-      }).not.toThrow();
+      await expect(client.load()).rejects.toThrow();
     });
   });
 
@@ -539,7 +534,8 @@ describe('OpenToolClient', () => {
 
           // Test that API key is included in all requests
 
-          mockAxiosInstance.get.mockResolvedValue(mockAxiosResponse({ version: '1.0.0' }));
+          mockAxiosInstance.get.mockResolvedValueOnce(mockAxiosResponse({ version: '1.0.0' }))
+            .mockResolvedValueOnce(mockAxiosResponse({ opentool: '2.0.0', info: { title: 'T', version: '1' }, functions: [] }));
 
           mockAxiosInstance.post.mockResolvedValue(mockAxiosResponse({
             jsonrpc: JSONRPC_VERSION,
@@ -607,6 +603,33 @@ describe('OpenToolClient', () => {
         mockStream.push(`event:data\ndata:{"jsonrpc":"${JSONRPC_VERSION}","result":{"chunk":1},"id":"stream-123"}\n\n`);
         mockStream.push(null);
       });
+    });
+
+    it('reads split UTF-8 frames and reports completion once', async () => {
+      const data = Buffer.from('event:data\r\ndata:{"jsonrpc":"2.0","id":"s","result":{"x":"中文"}}\r\n\r\nevent:done\ndata:{"done":"go"}\n\n');
+      const split = data.indexOf('中') + 1;
+      mockAxiosInstance.post.mockResolvedValue({ data: Readable.from([data.subarray(0, split), data.subarray(split)]) });
+      const events: any[] = [];
+      await client.streamCall(new FunctionCall('s', 'go', {}), (event, tool) => events.push([event, tool.result]));
+      expect(events).toEqual([['data', { x: '中文' }], ['done', { done: 'go' }]]);
+    });
+
+    it('closes an HTTP error stream without serializing its socket', async () => {
+      const error = mockAxiosError(503);
+      const body = new Readable({ read() {} });
+      Object.assign(body, { socket: { stream: body } });
+      error.response.data = body;
+      mockAxiosInstance.post.mockRejectedValueOnce(error);
+      await expect(client.streamCall(new FunctionCall('s', 'count', {}), jest.fn())).rejects.toThrow('HTTP 503');
+      expect(body.destroyed).toBe(true);
+    });
+
+    it('does not signal success after a terminal error', async () => {
+      const stream = Readable.from(['event:error\ndata:{"code":500,"message":"failed","id":"s"}\n\nevent:done\ndata:{}\n\n']);
+      mockAxiosInstance.post.mockResolvedValueOnce({ data: stream });
+      const emit = jest.fn();
+      await expect(client.streamCall(new FunctionCall('s', 'count', {}), emit)).rejects.toThrow('failed');
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it('should stop a streaming call and throw CallStoppedException', async () => {

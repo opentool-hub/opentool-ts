@@ -1,24 +1,18 @@
 import * as fs from 'fs/promises';
 import { OpenTool } from '../models/opentool';
-import { SchemasSingleton } from '../models/schema';
+import { SchemaReferenceResolver, SchemasSingleton } from '../models/schema';
 
 export class OpenToolJsonLoader {
-  private schemasJson?: { [key: string]: any };
+  constructor(private readonly resolver?: SchemaReferenceResolver) {}
 
   async load(jsonString: string): Promise<OpenTool> {
-    const openToolMap = JSON.parse(jsonString);
-    this.schemasJson = openToolMap["schemas"];
-    
-    if (this.schemasJson != null) {
-      SchemasSingleton.initInstance(this.schemasJson);
-    }
-    
-    const openTool = OpenTool.fromJson(openToolMap);
-    return openTool;
+    const doc = JSON.parse(jsonString);
+    const tool = OpenTool.fromJson(doc, this.resolver);
+    if (doc.schemas && !this.resolver) SchemasSingleton.initInstance(doc.schemas);
+    return tool;
   }
 
   async loadFromFile(jsonPath: string): Promise<OpenTool> {
-    const jsonString = await fs.readFile(jsonPath, 'utf-8');
-    return this.load(jsonString);
+    return this.load(await fs.readFile(jsonPath, 'utf-8'));
   }
 }

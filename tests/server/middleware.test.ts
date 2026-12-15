@@ -120,16 +120,15 @@ describe('checkAuthorization', () => {
         expect(res.json).not.toHaveBeenCalled();
       });
 
-      it('should call next() with valid API key without Bearer prefix', () => {
+      it('rejects raw keys without the Bearer prefix', () => {
         const req = createMockRequest({ authorization: 'valid-key-2' });
         const res = createMockResponse();
         const next = createMockNext();
 
         middleware(req as Request, res as Response, next);
 
-        expect(next).toHaveBeenCalled();
-        expect(res.status).not.toHaveBeenCalled();
-        expect(res.json).not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(401);
       });
 
       it('should work with all valid API keys', () => {
@@ -236,14 +235,15 @@ describe('checkAuthorization', () => {
         expect(next).toHaveBeenCalled();
       });
 
-      it('should handle authorization header without Bearer prefix', () => {
+      it('rejects raw keys without the Bearer prefix', () => {
         const req = createMockRequest({ authorization: 'valid-key-1' });
         const res = createMockResponse();
         const next = createMockNext();
 
         middleware(req as Request, res as Response, next);
 
-        expect(next).toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(401);
       });
 
       it('should handle Bearer with different casing', () => {

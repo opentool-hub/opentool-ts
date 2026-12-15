@@ -1,163 +1,194 @@
-import { Expose, Transform, Type } from 'class-transformer';
+import Ajv, { ValidateFunction } from 'ajv';
+import Ajv2019 from 'ajv/dist/2019';
+import Ajv2020 from 'ajv/dist/2020';
+import addFormats from 'ajv-formats';
 
 export class SchemaType {
-  static readonly BOOLEAN = "boolean";
-  static readonly INTEGER = "integer";
-  static readonly NUMBER = "number";
-  static readonly STRING = "string";
-  static readonly ARRAY = "array";
-  static readonly OBJECT = "object";
+  static readonly BOOLEAN = 'boolean';
+  static readonly INTEGER = 'integer';
+  static readonly NUMBER = 'number';
+  static readonly STRING = 'string';
+  static readonly ARRAY = 'array';
+  static readonly OBJECT = 'object';
+  static readonly NULL = 'null';
+}
+
+export type SchemaValue = boolean | Record<string, any>;
+export type SchemaReferenceResolver = (uri: string) => SchemaValue | null | undefined;
+
+const base = 'https://opentool.invalid/schemas/';
+const localUri = (name: string) => base + encodeURIComponent(name);
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+const object = (v: unknown): v is Record<string, any> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function reference(ref: string): [string, string] {
+  const [name, ...path] = ref.slice('#/schemas/'.length).split('/');
+  return [decodeURIComponent(name).replace(/~1/g, '/').replace(/~0/g, '~'), path.length ? '#/' + path.join('/') : ''];
+}
+
+// Rewrite only schema positions. A $ref inside const, enum or an annotation is literal data.
+function normalize(schema: SchemaValue): SchemaValue {
+  if (!object(schema)) return schema;
+  const result = { ...schema };
+  for (const key of ['$ref', '$dynamicRef', '$recursiveRef']) {
+    const ref = schema[key];
+    if (typeof ref === 'string' && ref.startsWith('#/schemas/')) {
+      const [name, suffix] = reference(ref);
+      result[key] = localUri(name) + suffix;
+    }
+  }
+  for (const key of ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas', 'dependencies']) {
+    if (object(schema[key])) {
+      result[key] = Object.fromEntries(Object.entries(schema[key]).map(([k, v]) => [k, normalize(v as SchemaValue)]));
+    }
+  }
+  for (const key of ['allOf', 'oneOf', 'anyOf', 'prefixItems', 'items']) {
+    if (Array.isArray(schema[key])) result[key] = schema[key].map(normalize);
+  }
+  for (const key of ['not', 'if', 'then', 'else', 'items', 'additionalItems', 'contains', 'additionalProperties',
+    'propertyNames', 'unevaluatedItems', 'unevaluatedProperties', 'contentSchema']) {
+    if (object(schema[key])) result[key] = normalize(schema[key]);
+  }
+  return result;
+}
+
+export class SchemaResolver {
+  private readonly engines = new Map<string, Ajv>();
+  private readonly definitions: Record<string, SchemaValue>;
+
+  constructor(definitions: Record<string, SchemaValue> = {}, private readonly resolve?: SchemaReferenceResolver) {
+    if (!object(definitions)) throw new Error('schemas: expected an object');
+    this.definitions = clone(definitions);
+  }
+
+  view(value: SchemaValue): Record<string, any> {
+    const layers = [];
+    const seen = new Set<string>();
+    while (object(value)) {
+      layers.unshift(value);
+      const ref = value.$ref;
+      if (typeof ref !== 'string' || !ref.startsWith('#/schemas/') || seen.has(ref)) break;
+      seen.add(ref);
+      const [name, suffix] = reference(ref);
+      if (suffix) break;
+      value = this.definitions[name];
+    }
+    return Object.assign({}, ...layers);
+  }
+
+  compile(value: SchemaValue, formats: boolean): ValidateFunction {
+    const dialect = object(value) ? value.$schema ?? '' : '';
+    const key = dialect + ':' + formats;
+    let engine = this.engines.get(key);
+    if (!engine) {
+      const options = { strict: false, allErrors: true, validateFormats: formats, addUsedSchema: false };
+      const Engine = dialect.includes('draft-07') ? Ajv : dialect.includes('2019-09') ? Ajv2019 : Ajv2020;
+      engine = new Engine(options);
+      if (formats) addFormats(engine);
+      this.engines.set(key, engine);
+      for (const [name, schema] of Object.entries(this.definitions)) {
+        engine.addSchema(normalize(schema), localUri(name));
+      }
+    }
+    const input = normalize(value);
+    const visited = new Set<string>();
+    for (;;) {
+      try {
+        return engine.compile(input);
+      } catch (error) {
+        if (!(error instanceof Ajv.MissingRefError)) throw error;
+        const uri = error.missingSchema;
+        if (uri.startsWith(base)) throw new Error('#ref not found: #/schemas/' + decodeURIComponent(uri.slice(base.length)));
+        if (visited.has(uri)) throw error;
+        visited.add(uri);
+        const external = this.resolve?.(uri);
+        if (external == null) throw new Error('#ref format exception: ' + error.missingRef);
+        engine.addSchema(normalize(external), uri);
+      }
+    }
+  }
 }
 
 export class Schema {
-  @Expose()
-  type: string;
-
-  @Expose()
-  description?: string;
-
-  @Expose()
-  @Type(() => Schema)
-  properties?: { [key: string]: Schema };
-
-  @Expose()
-  @Type(() => Schema)
-  items?: Schema;
-
-  @Expose({ name: 'enum' })
-  enum_?: any[];
-
-  @Expose()
-  required?: string[];
+  private readonly raw: SchemaValue;
+  private readonly view: Record<string, any>;
+  private readonly check: ValidateFunction;
+  private checkFormats?: ValidateFunction;
+  private children?: Record<string, Schema>;
+  private item?: Schema;
 
   constructor(
-    type: string,
-    description?: string,
-    properties?: { [key: string]: Schema },
-    items?: Schema,
-    enum_?: any[],
-    required?: string[]
+    type: string | SchemaValue, description?: string, properties?: Record<string, Schema>,
+    items?: Schema, enum_?: any[], required?: string[],
+    private readonly resolver = SchemasSingleton.resolver
   ) {
-    this.type = type;
-    this.description = description;
-    this.properties = properties;
-    this.items = items;
-    this.enum_ = enum_;
-    this.required = required;
-  }
-
-  static fromJson(json: any): Schema {
-    if (json["$ref"] != null) {
-      const schema = this._fromRef(json["$ref"] as string);
-      schema._validateEnumConsistency();
-      return schema;
-    }
-
-    const schema = new Schema(
-      json.type,
-      json.description,
-      json.properties ? Object.fromEntries(
-        Object.entries(json.properties).map(([key, value]) => [key, Schema.fromJson(value)])
-      ) : undefined,
-      json.items ? Schema.fromJson(json.items) : undefined,
-      json.enum,
-      json.required
-    );
-
-    schema._validateEnumConsistency();
-    return schema;
-  }
-
-  toJson(): any {
-    const result: any = {
-      type: this.type
-    };
-
-    if (this.description !== undefined) {
-      result.description = this.description;
-    }
-
-    if (this.properties !== undefined) {
-      result.properties = Object.fromEntries(
-        Object.entries(this.properties).map(([key, value]) => [key, value.toJson()])
-      );
-    }
-
-    if (this.items !== undefined) {
-      result.items = this.items.toJson();
-    }
-
-    if (this.enum_ !== undefined) {
-      result.enum = this.enum_;
-    }
-
-    if (this.required !== undefined) {
-      result.required = this.required;
-    }
-
-    return result;
-  }
-
-  private static _fromRef(ref: string): Schema {
-    const parts = ref.split("/");
-    if (parts[0] === "#" && parts[1] === "schemas") {
-      const refName = parts[2];
-      const schema = SchemasSingleton.getInstance()[refName];
-      if (schema != null) {
-        return schema;
-      } else {
-        throw new Error(`#ref not found: ${ref}`);
-      }
+    if (typeof type === 'string') {
+      this.raw = clone({
+        type, description, items: items?.toJson(), enum: enum_, required,
+        properties: properties && Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, v.toJson()]))
+      });
+      this.children = properties;
+      this.item = items;
     } else {
-      throw new Error(`#ref format exception: ${ref}`);
+      this.raw = clone(type);
     }
+    this.check = resolver.compile(this.raw, false);
+    this.view = resolver.view(this.raw);
   }
 
-  private _validateEnumConsistency(): void {
-    if (this.enum_ == null || this.enum_.length === 0) {
-      return;
-    }
-
-    for (let i = 0; i < this.enum_.length; i++) {
-      const value = this.enum_[i];
-      if (!this._isValueConsistentWithType(value)) {
-        throw new Error(`Enum value at index ${i} ("${value}") does not match schema type "${this.type}".`);
-      }
-    }
+  static fromJson(json: SchemaValue, resolver = SchemasSingleton.resolver): Schema {
+    if (typeof json !== 'boolean' && !object(json)) throw new Error('Expected a schema object or boolean');
+    return new Schema(json, undefined, undefined, undefined, undefined, undefined, resolver);
   }
 
-  private _isValueConsistentWithType(value: any): boolean {
-    switch (this.type) {
-      case 'string':
-        return typeof value === 'string' || value == null;
-      case 'integer':
-        return Number.isInteger(value) || value == null;
-      case 'number':
-        return (typeof value === 'number' && typeof value !== 'boolean') || value == null;
-      case 'boolean':
-        return typeof value === 'boolean' || value == null;
-      case 'null':
-        return value == null;
-      default:
-        return true;
+  get type(): string { return this.typeUnion?.[0] ?? this.view.type ?? ''; }
+  get typeUnion(): string[] | undefined { return Array.isArray(this.view.type) ? this.view.type : undefined; }
+  get description(): string | undefined { return this.view.description; }
+  get enum_(): any[] | undefined { return this.view.enum; }
+  get required(): string[] | undefined { return this.view.required; }
+  get isBooleanSchema(): boolean { return typeof this.raw === 'boolean'; }
+
+  get properties(): Record<string, Schema> | undefined {
+    if (!this.children && this.view.properties) {
+      this.children = Object.fromEntries(Object.entries(this.view.properties)
+        .map(([name, value]) => [name, Schema.fromJson(value as SchemaValue, this.resolver)]));
     }
+    return this.children;
+  }
+
+  get items(): Schema | undefined {
+    if (!this.item && this.view.items !== undefined && !Array.isArray(this.view.items)) {
+      this.item = Schema.fromJson(this.view.items, this.resolver);
+    }
+    return this.item;
+  }
+
+  toJson(): SchemaValue { return clone(this.raw); }
+  toJSON(): SchemaValue { return this.toJson(); }
+
+  validate(instance: unknown, validateFormats = false) {
+    const check = validateFormats ? this.checkFormats ??= this.resolver.compile(this.raw, true) : this.check;
+    const isValid = check(instance);
+    return { isValid, errors: (check.errors ?? []).map(e => (e.instancePath || '/') + ' ' + e.message) };
+  }
+
+  isValid(instance: unknown, validateFormats = false): boolean {
+    return this.validate(instance, validateFormats).isValid;
   }
 }
 
+// Compatibility for standalone Schema.fromJson calls only. OpenTool always supplies its own resolver.
 export class SchemasSingleton {
-  private static _schemas: { [key: string]: Schema } = {};
+  static resolver = new SchemaResolver();
+  private static _schemas: Record<string, Schema> = {};
 
-  static initInstance(schemasJson: { [key: string]: any }): void {
-    Object.entries(schemasJson).forEach(([key, value]) => {
-      const schemaName = key;
-      const schemaMap = value;
-      if (schemaMap["$ref"] == null) {
-        this._schemas[schemaName] = Schema.fromJson(schemaMap);
-      }
-    });
+  static initInstance(definitions: Record<string, SchemaValue>): void {
+    const resolver = new SchemaResolver(definitions);
+    this._schemas = Object.fromEntries(Object.entries(definitions)
+      .map(([name, value]) => [name, Schema.fromJson(value, resolver)]));
+    this.resolver = resolver;
   }
 
-  static getInstance(): { [key: string]: Schema } {
-    return this._schemas;
-  }
+  static getInstance(): Record<string, Schema> { return this._schemas; }
 }

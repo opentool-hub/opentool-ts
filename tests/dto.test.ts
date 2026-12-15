@@ -4,14 +4,18 @@ import {
   JsonRPCHttpResponseBody,
   JsonRPCHttpResponseBodyError,
   JSONRPC_VERSION,
+  OPENTOOL_VERSION,
+  DEFAULT_TOOL_TAG,
   DEFAULT_PORT,
   DEFAULT_PREFIX
 } from '../src/dto';
 
 describe('Constants', () => {
   it('should define correct constant values', () => {
-    expect(JSONRPC_VERSION).toBe('2.0.0');
-    expect(DEFAULT_PORT).toBe(9627);
+    expect(JSONRPC_VERSION).toBe('2.0');
+    expect(OPENTOOL_VERSION).toBe('2.0.0');
+    expect(DEFAULT_TOOL_TAG).toBe('N/A');
+    expect(DEFAULT_PORT).toBe(17001);
     expect(DEFAULT_PREFIX).toBe('/opentool');
   });
 });

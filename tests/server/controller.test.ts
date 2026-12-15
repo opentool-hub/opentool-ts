@@ -4,7 +4,6 @@ import { Tool } from '../../src/tool/tool';
 import { OpenTool } from '../../src/models/opentool';
 import { Info } from '../../src/models/info';
 import { FunctionModel } from '../../src/models/function-model';
-import { JsonParserException } from '../../src/tool/exception';
 import { JSONRPC_VERSION } from '../../src/dto';
 
 // Mock Tool class
@@ -270,10 +269,10 @@ describe('Controller', () => {
         jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
-          code: 400,
+          code: -32700,
           message: 'Invalid request body'
         },
-        id: ''
+        id: null
       });
     });
 
@@ -289,10 +288,10 @@ describe('Controller', () => {
         jsonrpc: JSONRPC_VERSION,
         result: {},
         error: {
-          code: 400,
+          code: -32700,
           message: 'Invalid request body'
         },
-        id: ''
+        id: null
       });
     });
 
@@ -390,7 +389,8 @@ describe('Controller', () => {
 
       await controller.load(req as Request, res as Response);
 
-      const expectedError = new JsonParserException().toJson();
+      expect(res.status).toHaveBeenCalledWith(404);
+      const expectedError = { code: 'TOOL_NOT_FOUND', message: 'Tool metadata not found' };
       expect(res.json).toHaveBeenCalledWith(expectedError);
     });
 
@@ -403,7 +403,7 @@ describe('Controller', () => {
       await controller.load(req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.send).toHaveBeenCalledWith('Error: Failed to load tool configuration');
+      expect(res.json).toHaveBeenCalledWith({ error: 'Error: Failed to load tool configuration' });
     });
 
     it('should handle tool load error with string error', async () => {
@@ -415,7 +415,7 @@ describe('Controller', () => {
       await controller.load(req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.send).toHaveBeenCalledWith('Configuration file not found');
+      expect(res.json).toHaveBeenCalledWith({ error: 'Configuration file not found' });
     });
 
     it('should load complex OpenTool with schemas', async () => {
@@ -549,7 +549,7 @@ describe('Controller', () => {
       await controller.load(req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.send).toHaveBeenCalledWith('undefined');
+      expect(res.json).toHaveBeenCalledWith({ error: 'undefined' });
     });
 
     it('should handle number error in tool load', async () => {
@@ -561,7 +561,7 @@ describe('Controller', () => {
       await controller.load(req as Request, res as Response);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.send).toHaveBeenCalledWith('404');
+      expect(res.json).toHaveBeenCalledWith({ error: '404' });
     });
   });
 });

@@ -108,17 +108,14 @@ describe('FunctionModel', () => {
       expect(functionModel.parameters).toEqual([]);
     });
 
-    it('should create FunctionModel with null/undefined parameters', () => {
+    it('rejects null parameters', () => {
       const json = {
         name: 'null_params',
         description: 'Function with null parameters',
         parameters: null
       };
 
-      const functionModel = FunctionModel.fromJson(json);
-
-      expect(functionModel.name).toBe('null_params');
-      expect(functionModel.parameters).toEqual([]);
+      expect(() => FunctionModel.fromJson(json)).toThrow();
     });
 
     it('should create FunctionModel with multiple complex parameters', () => {

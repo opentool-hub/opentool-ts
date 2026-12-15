@@ -1,5 +1,5 @@
-import axios, { AxiosInstance, ResponseType } from 'axios';
-import { VersionDto, JsonRPCHttpRequestBody, JsonRPCHttpResponseBody, DEFAULT_PORT, DEFAULT_PREFIX, StatusInfo } from '../dto';
+import axios, { AxiosInstance } from 'axios';
+import { LOAD_METADATA_NOT_FOUND, VersionDto, JsonRPCHttpRequestBody, JsonRPCHttpResponseBody, DEFAULT_PORT, DEFAULT_PREFIX, StatusInfo } from '../dto';
 import { FunctionCall, ToolReturn } from '../llm/model';
 import { OpenTool } from '../models/opentool';
 import {
@@ -10,6 +10,7 @@ import {
 } from './exception';
 import { EventType } from '../tool/model';
 import { Readable } from 'stream';
+import { SchemaReferenceResolver } from '../models/schema';
 
 export abstract class Client {
   abstract version(): Promise<VersionDto>;
@@ -28,16 +29,18 @@ export class OpenToolClient extends Client {
   private port: number = DEFAULT_PORT;
   private prefix: string = DEFAULT_PREFIX;
   private apiKey?: string;
+  private readonly resolver?: SchemaReferenceResolver;
   private axiosInstance: AxiosInstance;
   private streamCallAbortController: AbortController | null = null;
 
-  constructor(options?: { isSSL?: boolean; host?: string; port?: number; apiKey?: string }) {
+  constructor(options?: { isSSL?: boolean; host?: string; port?: number; apiKey?: string; schemaReferenceResolver?: SchemaReferenceResolver }) {
     super();
     
     if (options?.isSSL !== undefined) this.isSSL = options.isSSL;
     if (options?.host && options.host.length > 0) this.host = options.host;
     if (options?.port && options.port > 0) this.port = options.port;
     this.apiKey = options?.apiKey;
+    this.resolver = options?.schemaReferenceResolver;
 
     const protocol = this.isSSL ? 'https' : 'http';
     const baseURL = /^https?:\/\//i.test(this.host)
@@ -57,12 +60,7 @@ export class OpenToolClient extends Client {
       const response = await this.axiosInstance.get('/version');
       return VersionDto.fromJson(response.data);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        if (error.response?.status === 401) {
-          throw new OpenToolServerUnauthorizedException();
-        }
-      }
-      throw new OpenToolServerNoAccessException();
+      this.requestError(error);
     }
   }
 
@@ -77,98 +75,92 @@ export class OpenToolClient extends Client {
     try {
       const response = await this.axiosInstance.post('/call', requestBody.toJson());
 
-      const responseBody = JsonRPCHttpResponseBody.fromJson(response.data);
-      
-      if (responseBody.error != null) {
-        throw new OpenToolServerCallException(responseBody.error.message);
-      }
-
-      return responseBody.result;
-
+      return this.readResult(response.data, id);
     } catch (error) {
       if (error instanceof OpenToolServerCallException) {
         throw error;
       }
-      if (axios.isAxiosError(error)) {
-        if (error.response?.status === 401) {
-          throw new OpenToolServerUnauthorizedException();
-        }
-      }
-      throw new OpenToolServerNoAccessException();
+      this.requestError(error);
     }
+  }
+
+  private readResult(data: unknown, id: string): Record<string, any> {
+    if (data == null || typeof data !== 'object' || !('id' in data) || data.id !== id ||
+        !('jsonrpc' in data) || typeof data.jsonrpc !== 'string') {
+      throw new OpenToolServerCallException('Invalid JSON-RPC response or unexpected request ID');
+    }
+    const body = JsonRPCHttpResponseBody.fromJson(data);
+    if (body.error) throw new OpenToolServerCallException(body.error.message);
+    if (body.result == null || typeof body.result !== 'object' || Array.isArray(body.result)) {
+      throw new OpenToolServerCallException('Expected an object result');
+    }
+    return body.result;
+  }
+
+  private requestError(error: unknown): never {
+    if (axios.isAxiosError(error) && error.response) {
+      const { status, data } = error.response;
+      // Axios also returns a Readable for HTTP errors on streaming requests.
+      if (data instanceof Readable) data.destroy();
+      if (status === 401) throw new OpenToolServerUnauthorizedException();
+      const detail = data instanceof Readable ? '' : ' ' + JSON.stringify(data);
+      throw new OpenToolServerCallException('HTTP ' + status + detail);
+    }
+    throw new OpenToolServerNoAccessException();
   }
 
   async streamCall(functionCall: FunctionCall, onToolReturn: (event: string, toolReturn: ToolReturn) => void): Promise<void> {
-    this.streamCallAbortController = new AbortController();
-    const signal = this.streamCallAbortController.signal;
-
-    return new Promise(async (resolve, reject) => {
-      try {
-        const requestBody = new JsonRPCHttpRequestBody(functionCall.name, functionCall.id, functionCall.arguments);
-        const response = await this.axiosInstance.post('/streamCall', requestBody.toJson(), {
-            responseType: 'stream' as ResponseType,
-            signal: signal,
-        });
-
-        const stream = response.data as Readable;
-
-        stream.on('data', (chunk: Buffer) => {
-            const sseString = chunk.toString();
-            const eventRegex = /event:(.*?)\ndata:(.*?)\n\n/g;
-            let match;
-            while ((match = eventRegex.exec(sseString)) !== null) {
-                const event = match[1].trim().toLowerCase();
-                const data = JSON.parse(match[2]);
-
-                if(event === EventType.START) {
-                    onToolReturn(event, new ToolReturn(functionCall.id, data));
-                } else if(event === EventType.DATA || event === EventType.ERROR) {
-                    const responseBody = JsonRPCHttpResponseBody.fromJson(data);
-                    if (responseBody.error != null) {
-                        stream.emit('error', new OpenToolServerCallException(responseBody.error.message));
-                        return;
-                    }
-                    onToolReturn(event, new ToolReturn(functionCall.id, responseBody.result));
-                }
-            }
-        });
-
-        stream.on('end', () => {
-            onToolReturn(EventType.DONE, new ToolReturn(functionCall.id, {[EventType.DONE]: functionCall.name}));
-            resolve();
-        });
-
-        stream.on('error', (err) => {
-            reject(err);
-        });
-      } catch (error) {
-        if (axios.isAxiosError(error) && error.name === 'CanceledError') {
-          reject(new CallStoppedException());
-        } else {
-          reject(error);
+    const controller = new AbortController();
+    this.streamCallAbortController = controller;
+    const { name, id, arguments: args } = functionCall;
+    try {
+      const request = new JsonRPCHttpRequestBody(name, id, args);
+      const response = await this.axiosInstance.post('/streamCall', request.toJson(), {
+        headers: { Accept: 'text/event-stream' }, responseType: 'stream', signal: controller.signal
+      });
+      const stream: Readable = response.data;
+      let buffer = '';
+      streamLoop: for await (const chunk of stream.setEncoding('utf8')) {
+        buffer += chunk;
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop()!;
+        for (const frame of frames) {
+          const lines = frame.split(/\r?\n/);
+          const event = lines.find(line => line.startsWith('event:'))?.slice(6).trim().toLowerCase();
+          if (event === EventType.DONE) break streamLoop;
+          if (event !== EventType.START && event !== EventType.DATA && event !== EventType.ERROR) continue;
+          const data = JSON.parse(lines.filter(line => line.startsWith('data:')).map(line => line.slice(5)).join('\n'));
+          if (event === EventType.ERROR) {
+            throw new OpenToolServerCallException(data.error?.message ?? data.message ?? 'Stream failed');
+          }
+          onToolReturn(event, new ToolReturn(id, event === EventType.START ? data : this.readResult(data, id)));
         }
-      } finally {
-        this.streamCallAbortController = null;
       }
-    });
+      onToolReturn(EventType.DONE, new ToolReturn(id, { done: name }));
+    } catch (error) {
+      if (controller.signal.aborted) throw new CallStoppedException();
+      if (axios.isAxiosError(error)) this.requestError(error);
+      throw error;
+    } finally {
+      if (this.streamCallAbortController === controller) this.streamCallAbortController = null;
+    }
   }
 
   stopStreamCall(): void {
-    if (this.streamCallAbortController) {
-      this.streamCallAbortController.abort();
-    }
+    this.streamCallAbortController?.abort();
   }
 
   async load(): Promise<OpenTool | null> {
+    let response;
     try {
-      const response = await this.axiosInstance.get('/load');
-      if (response.status !== 200) {
-        return null;
-      }
-      return OpenTool.fromJson(response.data);
+      response = await this.axiosInstance.get('/load');
     } catch (error) {
-      return null;
+      if (axios.isAxiosError(error) && error.response?.status === 404 &&
+          error.response.data?.code === LOAD_METADATA_NOT_FOUND) return null;
+      this.requestError(error);
     }
+    if (response.status !== 200) throw new OpenToolServerCallException('HTTP ' + response.status);
+    return OpenTool.fromJson(response.data, this.resolver);
   }
 
   async stop(): Promise<StatusInfo | null> {

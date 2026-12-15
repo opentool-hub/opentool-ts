@@ -1,10 +1,8 @@
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 
 export function uniqueId(shorter: boolean = false): string {
-  if (shorter) {
-    return uuidv4().slice(0, 10);
-  }
-  return uuidv4();
+  const id = randomUUID();
+  return shorter ? id.slice(0, 10) : id;
 }
 
 // Test function

@@ -127,7 +127,7 @@ describe('OpenTool', () => {
       expect(openTool.functions).toEqual([]);
     });
 
-    it('should handle null/undefined functions', () => {
+    it('rejects a null functions list', () => {
       const json = {
         opentool: '1.0.0',
         info: {
@@ -137,9 +137,7 @@ describe('OpenTool', () => {
         functions: null
       };
 
-      const openTool = OpenTool.fromJson(json);
-
-      expect(openTool.functions).toEqual([]);
+      expect(() => OpenTool.fromJson(json)).toThrow();
     });
 
     it('should create complex OpenTool with multiple functions and schemas', () => {

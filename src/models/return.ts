@@ -1,5 +1,5 @@
 import { Expose, Type } from 'class-transformer';
-import { Schema } from './schema';
+import { Schema, SchemaResolver } from './schema';
 
 export class Return {  
   @Expose()
@@ -18,10 +18,13 @@ export class Return {
     this.description = description;
   }
 
-  static fromJson(json: any): Return {
+  static fromJson(json: any, resolver?: SchemaResolver): Return {
+    if (typeof json?.name !== 'string' || (json.description != null && typeof json.description !== 'string')) {
+      throw new Error('Invalid return');
+    }
     return new Return(
       json.name,
-      Schema.fromJson(json.schema),
+      Schema.fromJson(json.schema, resolver),
       json.description
     );
   }

@@ -1,4 +1,4 @@
-import { Expose, Transform } from 'class-transformer';
+import { Expose } from 'class-transformer';
 
 export class Info {
   @Expose()
@@ -18,6 +18,9 @@ export class Info {
   }
 
   static fromJson(json: any): Info {
+    if (json.description != null && typeof json.description !== 'string') {
+      throw new Error('Expected a string for info.description');
+    }
     return new Info(
       json.title,
       json.version,
@@ -29,7 +32,7 @@ export class Info {
     return {
       title: this.title,
       version: this.version,
-      ...(this.description && { description: this.description })
+      ...(this.description != null && { description: this.description })
     };
   }
 }

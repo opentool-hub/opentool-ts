@@ -21,15 +21,11 @@ class StreamTestTool extends Tool {
   async streamCall(name: string, args: any, sendEvent: (event: string, data: any) => void): Promise<void> {
     if (name === 'countdown') {
       let count = args.from as number;
-      const interval = setInterval(() => {
-        if (count >= 0) {
-          sendEvent(EventType.DATA, { count });
-          count--;
-        } else {
-          clearInterval(interval);
-          sendEvent(EventType.DONE, {});
-        }
-      }, 100);
+      while (count >= 0) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        sendEvent(EventType.DATA, { count });
+        count--;
+      }
     } else {
       sendEvent(EventType.ERROR, { message: 'Function not supported' });
     }
@@ -46,7 +42,7 @@ class StreamTestTool extends Tool {
         [EventType.DATA]: new Return('count', new Schema('integer'))
       }
     );
-    return new OpenTool('1.0.0', info, undefined, [countdownFunction]);
+    return new OpenTool('2.0.0', info, undefined, [countdownFunction]);
   }
 }
 

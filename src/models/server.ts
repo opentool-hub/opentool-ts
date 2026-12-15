@@ -13,6 +13,9 @@ export class Server {
   }
 
   static fromJson(json: any): Server {
+    if (json.description != null && typeof json.description !== 'string') {
+      throw new Error('Expected a string for server.description');
+    }
     return new Server(
       json.url,
       json.description
@@ -22,7 +25,7 @@ export class Server {
   toJson(): any {
     return {
       url: this.url,
-      ...(this.description && { description: this.description })
+      ...(this.description != null && { description: this.description })
     };
   }
 }

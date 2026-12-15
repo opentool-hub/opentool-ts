@@ -1,7 +1,7 @@
 {
   "name": "opentool-ts",
-  "version": "3.0.0",
-  "description": "OpenTool client and server SDK for TypeScript, providing a JSON Spec Parser.",
+  "version": "4.0.0",
+  "description": "TypeScript client and server for OpenTool 2.0.0 with JSON Schema validation and SSE streaming.",
   "files": ["dist", "src", "README-zh_CN.md"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -48,18 +48,21 @@
     "type": "git",
     "url": "git+https://github.com/opentool-hub/opentool-ts.git"
   },
+  "homepage": "https://github.com/opentool-hub/opentool-ts#readme",
+  "bugs": {
+    "url": "https://github.com/opentool-hub/opentool-ts/issues"
+  },
   "dependencies": {
+    "@types/express": "^4.17.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "axios": "^1.6.0",
     "express": "^4.18.0",
-    "uuid": "^9.0.0",
     "class-transformer": "^0.5.1",
-    "class-validator": "^0.14.0",
     "reflect-metadata": "^0.1.13"
   },
   "devDependencies": {
-    "@types/express": "^4.17.0",
     "@types/node": "^20.0.0",
-    "@types/uuid": "^9.0.0",
     "typescript": "^5.0.0",
     "ts-node": "^10.9.0",
     "jest": "^29.0.0",

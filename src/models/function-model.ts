@@ -1,4 +1,5 @@
-import { Expose, Type, Transform } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+import { SchemaResolver } from './schema';
 import { Parameter } from './parameter';
 import { Return } from './return';
 
@@ -29,23 +30,22 @@ export class FunctionModel {
     this.stream = stream;
   }
 
-  static fromJson(json: any): FunctionModel {
-    const streamData = json.stream;
-    let stream: { [key: string]: Return } | undefined = undefined;
-    if (streamData) {
-      stream = {};
-      for (const key in streamData) {
-        if (streamData.hasOwnProperty(key)) {
-          stream[key] = Return.fromJson(streamData[key]);
-        }
-      }
+  static fromJson(json: any, resolver?: SchemaResolver): FunctionModel {
+    if (typeof json?.name !== 'string' || typeof json.description !== 'string' || !Array.isArray(json.parameters)) {
+      throw new Error('Expected a function with name, description and parameters');
     }
+    if (json.stream != null && (typeof json.stream !== 'object' || Array.isArray(json.stream))) {
+      throw new Error('Expected a map of stream return objects');
+    }
+    const stream = json.stream == null ? undefined : Object.fromEntries(
+      Object.entries(json.stream).map(([key, value]) => [key, Return.fromJson(value, resolver)])
+    );
 
     return new FunctionModel(
       json.name,
       json.description,
-      json.parameters ? json.parameters.map((param: any) => Parameter.fromJson(param)) : [],
-      json.return ? Return.fromJson(json.return) : undefined,
+      json.parameters.map((param: any) => Parameter.fromJson(param, resolver)),
+      json.return != null ? Return.fromJson(json.return, resolver) : undefined,
       stream
     );
   }
@@ -62,12 +62,9 @@ export class FunctionModel {
     }
 
     if (this.stream !== undefined) {
-      result.stream = {};
-      for (const key in this.stream) {
-        if (this.stream.hasOwnProperty(key)) {
-          result.stream[key] = this.stream[key].toJson();
-        }
-      }
+      result.stream = Object.fromEntries(
+        Object.entries(this.stream).map(([key, value]) => [key, value.toJson()])
+      );
     }
 
     return result;

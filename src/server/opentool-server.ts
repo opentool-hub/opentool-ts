@@ -1,4 +1,4 @@
-import express, { Express } from 'express';
+import express, { Express, ErrorRequestHandler } from 'express';
 import { Server as HttpServer } from 'http';
 import { Tool } from '../tool/tool';
 import { Controller } from './controller';
@@ -10,6 +10,7 @@ import {
   CLI_ARGUMENT_PORT,
   CLI_ARGUMENT_TAG,
   DEFAULT_PREFIX,
+  JSONRPC_VERSION,
   DEFAULT_TOOL_HOST,
   DEFAULT_TOOL_PORT,
   DEFAULT_TOOL_TAG
@@ -57,11 +58,23 @@ export class OpenToolServer extends Server {
   }
 
   private setupMiddleware(): void {
-    this.app.use(express.json());
-
     if (this.apiKeys.length > 0) {
       this.app.use(this.prefix, checkAuthorization(this.apiKeys));
     }
+    this.app.use([this.prefix + '/call', this.prefix + '/streamCall'], (req, res, next) => {
+      if (req.method === 'POST' && !req.is('application/json')) {
+        res.status(400).json({ error: 'Content-Type must be application/json' });
+        return;
+      }
+      next();
+    });
+    this.app.use(express.json());
+    const onParseError: ErrorRequestHandler = (error, req, res, next) => {
+      if (error.type !== 'entity.parse.failed') return next(error);
+      res.status(400).json({ jsonrpc: JSONRPC_VERSION, id: null, result: {},
+        error: { code: -32700, message: 'Invalid JSON payload' } });
+    };
+    this.app.use(onParseError);
   }
 
   private setupRoutes(): void {

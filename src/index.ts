@@ -6,7 +6,7 @@ export { Info } from './models/info';
 export { OpenTool } from './models/opentool';
 export { Parameter } from './models/parameter';
 export { Return } from './models/return';
-export { Schema, SchemaType, SchemasSingleton } from './models/schema';
+export { Schema, SchemaType, SchemasSingleton, SchemaResolver, SchemaReferenceResolver, SchemaValue } from './models/schema';
 
 // DTOs
 export {
@@ -17,6 +17,7 @@ export {
   JsonRPCHttpResponseBody,
   JsonRPCHttpResponseBodyError,
   JSONRPC_VERSION,
+  OPENTOOL_VERSION,
   DEFAULT_PORT,
   DEFAULT_PREFIX,
   DEFAULT_TOOL_TAG,

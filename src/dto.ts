@@ -1,9 +1,11 @@
 import { Expose } from 'class-transformer';
 
-export const JSONRPC_VERSION = "2.0.0";
-export const DEFAULT_PORT = 9627;
+export const OPENTOOL_VERSION = "2.0.0";
+export const JSONRPC_VERSION = "2.0";
+export const LOAD_METADATA_NOT_FOUND = "TOOL_NOT_FOUND";
+export const DEFAULT_PORT = 17001;
 export const DEFAULT_PREFIX = "/opentool";
-export const DEFAULT_TOOL_TAG = "latest";
+export const DEFAULT_TOOL_TAG = "N/A";
 export const DEFAULT_TOOL_HOST = "0.0.0.0";
 export const DEFAULT_TOOL_PORT = DEFAULT_PORT;
 export const CLI_ARGUMENT_TAG = "opentoolServerTag";
@@ -50,7 +52,8 @@ export class JsonRPCHttpRequestBody {
   }
 
   static fromJson(json: any): JsonRPCHttpRequestBody {
-    if (!json || typeof json !== 'object' || !json.method || json.id === undefined) {
+    if (typeof json?.method !== 'string' || typeof json.id !== 'string' || typeof json.jsonrpc !== 'string' ||
+        (json.params != null && (typeof json.params !== 'object' || Array.isArray(json.params)))) {
       throw new Error('Invalid request body');
     }
     return new JsonRPCHttpRequestBody(
@@ -146,25 +149,13 @@ export class StatusType {
 }
 
 export class StatusInfo {
-  @Expose()
-  status: string;
-
-  @Expose()
-  serverId: string;
-
-  constructor(status: string, serverId: string) {
-    this.status = status;
-    this.serverId = serverId;
-  }
+  constructor(public status: string) {}
 
   static fromJson(json: any): StatusInfo {
-    return new StatusInfo(json.status, json.serverId);
+    return new StatusInfo(json.status);
   }
 
-  toJson(): any {
-    return {
-      status: this.status,
-      serverId: this.serverId
-    };
+  toJson(): { status: string } {
+    return { status: this.status };
   }
 }
