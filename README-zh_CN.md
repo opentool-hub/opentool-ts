@@ -19,6 +19,12 @@ OpenTool 的 TypeScript SDK，可用于托管或调用兼容 OpenTool 的 Agent�
 npm install opentool-ts
 ```
 
+### 从 2.x 迁移
+
+3.0 移除了 `opentool-ts/opentool-daemon` 入口和 `DaemonClient` 等守护进程相关导出。服务启动时不再自动向守护进程注册。如果部署依赖注册，请在管理服务的进程中处理。
+
+请从包根入口或 `opentool-ts/opentool-server` 等公开子路径导入，避免直接引用 `dist/src`。npm 包已包含编译后的 JavaScript 和 TypeScript 类型声明。
+
 ### 运行示例
 
 1. 启动 OpenTool 服务端：`npm run dev:server`
@@ -102,7 +108,7 @@ try {
 
 ## 配置说明
 
-- 默认端口：`17001`
+- 默认端口为 `9627`
 - 内置 CLI 参数：`--opentoolServerTag`、`--opentoolServerHost`、`--opentoolServerPort`、可重复的 `--opentoolServerApiKeys`
 - 客户端和服务端都支持自定义端口
 - 工具需要实现 `call`，也可选实现 `init`、`streamCall`、`load`、`dispose`
@@ -160,14 +166,12 @@ try {
 
 ## 测试
 
-- 测试覆盖率：**96.17%** 整体语句覆盖率
-- 495 个测试通过，共 20 个测试套件
 - 运行测试：`npm run test`
 
 ## 依赖包
 
 - `axios`：HTTP 客户端
 - `express`：Web 服务器框架
-- `uuid`, `nanoid`：ID 生成
+- `uuid`：ID 生成
 - `class-transformer`, `class-validator`：对象验证
 - `reflect-metadata`：元数据反射支持

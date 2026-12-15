@@ -13,11 +13,18 @@ This package focuses on the OpenTool protocol and does not include an OpenTool d
 npm install opentool-ts
 ```
 
+## Upgrading from 2.x
+
+Version 3 removes the `opentool-ts/opentool-daemon` entry point and the daemon client exports, including `DaemonClient`. Starting a server no longer registers it with a daemon. If your deployment relies on registration, handle it in the process that manages the server.
+
+Use the package root or a public subpath such as `opentool-ts/opentool-server` instead of importing from `dist/src`. Published packages include the compiled JavaScript and TypeScript declarations.
+
 ## Server Example
 
 ```typescript
 import 'reflect-metadata';
 import { CliArguments, CliTool, OpenToolServer } from 'opentool-ts/opentool-server';
+import { MockTool } from './mock-tool';
 
 const cliArguments = new CliArguments(process.argv.slice(2))
   .addCustomMultiOption('seed');

@@ -1,7 +1,8 @@
 {
   "name": "opentool-ts",
-  "version": "2.0.3",
+  "version": "3.0.0",
   "description": "OpenTool client and server SDK for TypeScript, providing a JSON Spec Parser.",
+  "files": ["dist", "src", "README-zh_CN.md"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -32,6 +33,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepack": "npm run clean && npm run build",
     "dev:server": "ts-node examples/server/main.ts",
     "dev:client": "ts-node examples/client/main.ts",
     "test": "jest",
@@ -44,8 +46,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LiteVar/opentool",
-    "directory": "sdk/ts"
+    "url": "git+https://github.com/opentool-hub/opentool-ts.git"
   },
   "dependencies": {
     "axios": "^1.6.0",
